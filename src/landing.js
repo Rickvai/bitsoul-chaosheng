@@ -448,7 +448,10 @@ function advanceLanding(dt){
   n.x=apr(n.x,n.aim,13,dt);
   n.y=targetY+(n.attempt?0:(1-settle)*198+16*sin(settle*pi));
   n.wet=n.attempt?1:glide(settle,.4,.93);
-  const end=big?132:154,run=big?347:394;
+  // A long bill reaches the rail before the jaw. Carry the fish's body
+  // farther along the same sweep so its actual mouth crosses the mark.
+  const extraRun=big?max(0,.248-flankMeasure(selected).mx)*(570+76*duel.strength):0;
+  const end=big?132+extraRun:154,run=big?347:394;
   const targetX=720-run+(run+end)*approach+n.lead*bend+kick*15+14*h;
   const entryY=big?11:-65;
   const crossingZ=targetY+(big?5:6)+cl(1-approach*1.50)*entryY+9*kick;

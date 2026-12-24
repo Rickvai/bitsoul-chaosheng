@@ -80,7 +80,7 @@ function fieldGuide(sheet,only=-1){
   const tall=is('banner','file','tang','trigger','butterfly','dory')
   const round=is('goby','clown','drum','honey','grouper','bamboo','puffer','file','dory','butterfly')
   const left=is('ray')?123:is('bamboo')?91:tall?59:53
-  const right=is('ray')?299:bill?251:is('pompano','clown','butterfly','banner','dory')?296:319
+  const right=is('ray')?299:is('sword')?216:is('marlin')?261:bill?251:is('pompano','clown','butterfly','banner','dory')?296:319
   const length=right-left,cy=is('banner','thread','dory')?101:is('bamboo')?102:92
   const ink='#102133',cream='#fff6d6'
   const X=u=>left+length*u
@@ -128,6 +128,8 @@ function fieldGuide(sheet,only=-1){
     const tip=speedy?8:12,cut=7+notch*(speedy?.77:.68)
     shape='M'+(left+8)+' '+(cy-6)+' Q39 '+(cy-9)+' '+tip+' '+hi+' Q'+(tip+1)+' '+(hi+27)+' '+cut+' '+cy+' Q'+(tip-1)+' '+(lo-26)+' '+(tip-3)+' '+lo+' Q38 '+(cy+9)+' '+(left+8)+' '+(cy+7)+'Z'
    }
+   if(is('sword'))shape='M63 86C35 83 28 45 11 29Q16 67 37 92Q16 120 12 153C31 136 36 101 63 98Z'
+   if(is('marlin'))shape='M66 87Q40 82 6 23Q12 62 41 92Q11 127 6 161Q38 105 66 97Z'
    const p=path(shape,glaze(7,hi,19,lo,back,fin,fin+'c4',fin,back),back,1.3)
    g.save();g.clip(p)
    for(let j=-17;j<=17;j++){
@@ -142,7 +144,31 @@ function fieldGuide(sheet,only=-1){
    g.restore()
   }
   tail()
-  if(!is('ray')){
+  // Adults have a distinct pair of dorsals, without the tuna finlets.
+  // Use the same local frame as the baked landmark table.
+  if(is('sword','marlin')){
+   const blade=(shape,x,y,tipX,tipY,w,count)=>{
+    const clip=path(shape,glaze(x,y,tipX,tipY,back,fin,side,back),back,1.3)
+    g.save();g.clip(clip)
+    for(let j=0;j<count;j++){
+     const u=j/count
+     line(x-u*w,y,tipX-u*w*1.24,tipY,cream+'53',.94)
+     line(x-u*w-1.1,y,tipX-u*w*1.24-1.1,tipY,back+'90',.74)
+    }
+    g.restore()
+   }
+   if(is('sword')){
+    blade('M171 73C166 41 141 19 113 11Q136 35 126 51Q122 59 111 69Z',171,73,113,11,68,18)
+    blade('M112 111Q104 136 73 145Q90 128 87 108Z',112,111,73,145,26,9)
+    path('M80 85L60 66Q68 78 65 88ZM79 99L61 115Q68 106 64 96Z',fin,back,1)
+   }else{
+    blade('M210 76Q197 37 174 28Q161 50 139 55Q112 58 91 74L96 84Z',210,77,174,28,133,36)
+    blade('M137 105Q128 132 93 141Q109 125 105 105Z',137,109,93,141,48,12)
+    path('M89 86L66 66Q72 80 66 90ZM88 97L66 115Q74 105 69 94Z',fin,back,1)
+    path('M197 108Q177 128 136 132Q171 122 183 108Z',fin,back,1)
+   }
+  }
+  if(!is('ray','marlin','sword')){
    const ridge=round||tall||is('stone','gilt','sweet','snapper')
    fan(X(.16),Y(.16,-.78),X(ridge?.75:.64),Y(ridge?.75:.64,-.80),X(.32),-crest-7,ridge?32:16)
    fan(X(.15),Y(.15,.74),X(tall?.67:.43),Y(tall?.67:.43,.69),X(.21),min(31,crest+5),20)
@@ -163,7 +189,7 @@ function fieldGuide(sheet,only=-1){
     if(!is('puffer','file'))fan(X(.36),Y(.36,-.75),X(.69),Y(.69,-.82),X(.51),-crest-10,12,back)
     if(speedy)for(let n=0;n<6;n++)for(const sign of [1,-1]){
      const u=.025+.032*n,x=X(u),y=Y(u,sign*.91)
-     path('M'+x+' '+y+'l-5 '+(sign*7)+' 10 '+(-sign*6)+'Z',is('bonito','sword')?fin:'#e8b444',back,.5)
+     path('M'+x+' '+y+'l-5 '+(sign*7)+' 10 '+(-sign*6)+'Z',is('bonito')?fin:'#e8b444',back,.5)
     }
    }
    if(is('file','trigger'))path('M201 52L176 9L191 52Z',fin,back,1.5)
@@ -205,11 +231,16 @@ function fieldGuide(sheet,only=-1){
    if(is('trigger')){stripe(.24,'#36b5c9',5);bars(1,pewter,15,.21,.74)}
   }else if(is('cobia','oil')){
    stripe(.06,pewter,13);stripe(.35,cream,2.4);stripe(-.38,cream,2.1)
-  }else if(is('mackerel','marlin','bonito')){
+  }else if(is('marlin')){
+   for(let j=0;j<15;j++){
+    const u=.10+j*.043
+    for(let k=0;k<5;k++)oval(X(u)-k*.68,Y(u,-.89+k*.183),1.65,2.1,'#57d5f3cb',.23)
+   }
+  }else if(is('mackerel','bonito')){
    for(let j=0;j<17;j++){
     const u=.09+j*.039
     if(is('mackerel'))spot(u,-.24+.11*sin(j*2),2.8,'#152975','#83edd9')
-    else line(X(u),Y(u,-1),X(u)-8,Y(u,-.12-.29*cos(j)),is('marlin')?'#4bd2f3ac':'#0c1249bf',4)
+    else line(X(u),Y(u,-1),X(u)-8,Y(u,-.12-.29*cos(j)),'#0c1249bf',4)
    }
   }else if(is('honey','grouper','sweet','ray','goby','puffer')){
    if(is('goby','grouper'))bars(5,back+'6f',22,-.02)
@@ -229,7 +260,12 @@ function fieldGuide(sheet,only=-1){
   }else if(is('mirror','needle'))stripe(.08,pearl,6)
   else if(is('file'))bars(5,pewter+'88',11,.10)
   else if(is('bigeye','albacore'))stripe(.10,'#cfdbb1',1.5)
-  if(!is('ray','clown','tang','puffer','bamboo')){
+  if(is('sword')){
+   // Smooth adult skin, with a continuous reflected band along the shoulder.
+   stripe(-.27,glaze(51,90,188,90,'#64d7fc00','#71d6fb9c','#7ac8fd00'),6,.02,.8)
+   stripe(-.16,'#afd5ea93',1.1,.11,.69)
+   stripe(.28,'#273b573f',3.6,.04,.75)
+  }else if(!is('ray','clown','tang','puffer','bamboo')){
    const pitch=is('tarpon','gilt','stone','snapper','alfonsino')?6.8:speedy?4.6:5.6
    for(let l=-7;l<=6;l++){
     for(let j=0;j<length*.77/pitch;j++){
@@ -262,6 +298,14 @@ function fieldGuide(sheet,only=-1){
   stripe(-.96,back+'ba',2);stripe(-.81,cream+'5a',1.25)
   stripe(.93,back+'a2',1);stripe(.08,back+'6c',1,.02,.79)
   g.restore()
+  if(is('sword','marlin')){
+   const count=is('sword')?1:2
+   for(let j=0;j<count;j++){
+    const y=cy+(j-(count-1)/2)*5
+    path('M42 '+y+'q14 -3 35 0q-20 2 -35 0Z',back,side,.8)
+    line(46,y-.4,65,y-1,'#b5deffbc',.66)
+   }
+  }
   const eyeX=right-(is('ray')?53:tall?39:is('goby')?30:35),eyeY=mid(.86)-min(21,D*(is('ray')?.25:is('goby')?.58:.36))
   const jaw=mid(1)
   const cheek=right-length*.247
@@ -275,7 +319,12 @@ function fieldGuide(sheet,only=-1){
    line(eyeX+4,eyeY+R,right-3,jaw,back,.9)
    g.restore()
    if(bill){
-    path('M'+(right-4)+' '+(jaw-4)+' L331 '+(jaw-8)+' L'+right+' '+(jaw+2),side,back,1)
+    if(is('sword')){
+     path('M206 85Q236 89 331 84L216 95Z',glaze(221,85,222,95,back,side,cream),back,1.1)
+     line(218,91,308,86,'#cdf0ff',1)
+    }else if(is('marlin')){
+     path('M253 88Q275 92 330 81L260 94Z',side,back,1.1)
+    }else path('M'+(right-4)+' '+(jaw-4)+' L331 '+(jaw-8)+' L'+right+' '+(jaw+2),side,back,1)
    }
    path('M'+(right+1)+' '+jaw+'q-18 -2 -29 5',null,cream,4)
    path('M'+(right+1)+' '+jaw+'q-18 -2 -29 5',null,back,1.85)
@@ -290,7 +339,7 @@ function fieldGuide(sheet,only=-1){
    oval(eyeX-R*.26,y-R*.29,R*.16,R*.16,'#f7ffff')
    oval(eyeX+R*.41,y+R*.18,R*.12,R*.11,'#83e2ff')
   }
-  const ax=cheek,ay=cy+D*.14,bx=ax-(is('albacore')?132:is('thread')?88:54),by=ay+(is('albacore','tarpon','thread')?24:D*.30)
+  const ax=cheek,ay=cy+D*.14,bx=ax-(is('albacore')?132:is('thread')?88:is('marlin')?72:54),by=ay+(is('albacore','tarpon','thread')?24:is('sword')?39:is('marlin')?22:D*.30)
   if(!is('ray')){
    const wing='M'+ax+' '+(ay-6)+' Q'+(ax-17)+' '+(ay+3)+' '+bx+' '+by+' Q'+(ax-17)+' '+(by+9)+' '+(ax+2)+' '+(ay+5)+'Z'
    const flap=path(wing,glaze(ax,ay,bx,by,back,fin+'e8',fin+'ac',cream+'ab'),back+'ba',1.1)

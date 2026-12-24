@@ -26,6 +26,17 @@ function probe(){
  // Visit every book tile through key input. One shelf must hold both
  // sets of catches, including after a reload and a round trip at sea.
  assert.equal(catalog.length,72)
+ // Keep the bill tip separate from the jaw. The swordfish has a longer
+ // bill, so its jaw sits further back than the marlin's in the same cell.
+ const jawX=id=>snout(id)[0]*336/.9+168
+ const billLength=id=>floodPlates[id-36].bounds[2]-jawX(id)
+ const billId=name=>catalog.findIndex(([n])=>n===name)
+ const sword=billId('剑鱼'),marlin=billId('蓝枪鱼')
+ assert.ok(billLength(sword)>billLength(marlin)+30&&billLength(marlin)>55)
+ for(const id of [sword,marlin]){
+  const localEye=floodPlates[id-36].row[8]%336
+  assert.ok(jawX(id)>localEye+15&&jawX(id)<localEye+46)
+ }
  assert.equal(new Set(catalog.map(v=>v[0])).size,72)
  assert.equal(new Set([...firstSchools.flat(),...floodSchools.flat()]).size,72)
  for(const {row,fin,height,bounds:[l,u,r,b]} of floodPlates){
@@ -56,7 +67,8 @@ function probe(){
    tap('Space')
    advance(()=>play==='net'||play==='lost',100)
    assert.equal(play,'net',catalog[id][0])
-   advance(()=>landingPass.band===2)
+   advance(()=>landingPass?.stage!=='sweep'||landingPass.band===2)
+   assert.equal(landingPass?.band,2,catalog[id][0]+' missed the center of the net')
    tap('Space')
    advance(()=>play==='won')
    assert.equal(selected,id)
