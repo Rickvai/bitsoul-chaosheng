@@ -43,6 +43,16 @@ function attempt(seed, kg, { delay = .4, lead = 0, input, wave = 1, flow = .62, 
   return { f, attacks, closest, excursion: farthest - closest }
 }
 
+test('a deep bluefin interrupts the retrieval before the boat-side run', () => {
+  for (const seed of [.08, .45, .88]) {
+    const { attacks, f } = attempt(seed, 35, { idx: 30, depth: 29, flow: .42 })
+    assert.ok(f.win && f.finalRun && attacks.length >= 4)
+    for (let i = 1; i < attacks.length; i++) {
+      assert.ok(attacks[i] - attacks[i - 1] < 12, 'too long between tail strokes')
+    }
+  }
+})
+
 test('64 sea states × 3 response delays: read the fish, survive the final surge', () => {
   const openings = new Set()
   for (const delay of [.25, .4, .5]) {
@@ -176,4 +186,46 @@ test('depth, current and species mass affect line length and fight demands', () 
   const tuna = attempt(.52, 22, { idx: 4, depth: 2.08 }).f
   assert.ok(small.win && small.run > 0 && small.time < 8)
   assert.ok(tuna.win && tuna.run > small.run && tuna.time > small.time)
+})
+
+test('the first run, pulse length and return beat change with species and size', () => {
+  function pulses(idx, scale = 1, seed = .41) {
+    const f = new HandFight(catalog[idx][1] * scale, seed, idx, 18, .16)
+    const runs = []
+    for (let i = 0; !f.win && !f.fail && runs.length < 2 && i < 20 / step; i++) {
+      const n = f.run
+      f.advance(step, !(f.warn || f.rushing))
+      if (n !== f.run) runs.push({ at: f.time, span: f.span, gap: f.next - f.span })
+    }
+    assert.ok(runs.length)
+    assert.ok(f.cadence.name && !f.cadence.name.includes(catalog[idx][0]))
+    return runs
+  }
+  const [clown] = pulses(45), [bluefin] = pulses(30), [skipjack] = pulses(28)
+  assert.ok(clown.at < 1.3 && bluefin.at > 2)
+  assert.ok(bluefin.span > 3 * clown.span && bluefin.gap > 2 * clown.gap)
+  assert.ok(bluefin.span > skipjack.span && bluefin.at > skipjack.at)
+  const [out, back] = pulses(1)
+  assert.ok(back.span < out.span && back.gap > out.gap)
+  assert.ok(pulses(1, 1.5)[0].span > pulses(1, .7)[0].span)
+  assert.deepEqual(pulses(30), pulses(30))
+  assert.notDeepEqual(pulses(30), pulses(30, 1, .91))
+})
+
+test('all 72 species respond to visible cues across three seeds and resist held inputs', () => {
+  const tells = new Set()
+  for (const [idx, [name, kg]] of catalog.entries()) {
+    for (const seed of [.073, .51, .943]) {
+      const options = { idx, depth: 12, delay: .33 }
+      const { f } = attempt(seed, kg, options)
+      assert.ok(f.win && f.finalRun, name + ' ' + seed + ' ' + f.fail)
+      tells.add(f.cadence.name)
+      for (const grip of [true, false]) {
+        const wrong = attempt(seed, kg, { ...options, input: () => grip }).f
+        assert.ok(wrong.fail && !wrong.win, name + ' ' + seed + ' grip=' + grip)
+      }
+    }
+  }
+  assert.equal(catalog.length, 72)
+  assert.ok(tells.size >= 12)
 })

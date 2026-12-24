@@ -20,7 +20,7 @@ const forms={
  35:['黑边石斑',148,123,100,343,6,.51,59, 135,48,26,277,136, 115,-36,246,11,16,73,64,'752d25 c46335 f4bb71 b54427 292427 d88b3b'],
  36:['黄鳍鲷',176,141,84,367,-37,.62,46, 133,37,27,249,73, 145,69,236,11,11,90,54,'273a41 94a79a ffe6ae e6a523 ffda50 d7bc6a'],
  43:['白姑鱼',133,102,77,352,-23,.61,44, 105,27,25,252,87, 101,-27,228,10,26,69,45,'505256 bbc0bd fff1cb a5a07c e9c987 d9b574'],
- 45:['眼斑双锯鱼',196,169,117,360,-34,.46,66, 142,40,33,245,74, 139,-33,225,11,15,81,80,'b22d0e fa650c ffa629 ef5a0b 1e1720 d4511d'],
+ 45:['眼斑双锯鱼',204,180,114,366,-23,.42,69, 125,47,33,255,65, 145,-80,229,11,15,70,85,'a82a0b f75b06 ffad43 ee5b08 1e1720 984123'],
  46:['蓝刺尾鱼',224,186,81,368,-58,.56,57, 153,76,25,218,49, 162,63,175,9,27,89,89,'102a87 155cf2 60bafa 2256ce 101b40 c0954a'],
  47:['月光蝶鱼',257,222,77,395,-58,.72,64, 165,55,30,251,45, 132,-16,201,12,23,82,86,'a87427 d6b570 f8dd93 e8a125 f9cc35 f5a843'],
  49:['条石鲷',221,154,109,362,-43,.55,64, 146,49,28,252,61, 154,28,211,11,16,83,68,'36424d abb9bd e9e7d5 42576c 192734 e8bd79'],
@@ -137,15 +137,22 @@ function pigment(id,H,B,ex,ey,G,palette,form){
   if(id===63||id===65)streak(-34,11,'#ecfaff88',.06,148)
   if(id===65)oval(G+19,55,18,23,'#101924ab')
  }else if(id===45){
-  for(const [x,w,sl] of [[232,73,-29],[771,53,4]]){
-   bar(x,w+16,sl,'#281c20');bar(x,w,sl,'#fffcf4')
+  // The collar wraps behind the orbit and flares over the gill cover.
+  for(const [outline,color] of [[11,'#211820'],[0,'#fffbef']]){
+   curve([225,213,234,119,245,47,194,-196],color,74+outline)
+   curve([745,174,799,36,779,-8,748,-163],color,56+outline)
   }
   for(const k of [7,0]){
-   const x=429-k
-   curve([x,205,x-10,138,x+13,102,x-28,71,x-65,43,x-53,11,x-12,11,
-    x+14,11,x+10,-89,x+18,-180,461,-180,489,-180,525+k,-180,
-    560+k,-73,493+k,53,518+k,205],k?'#281c20':'#fffcf4',0,true)
+   const x=449-k
+   curve([x,218,x-18,146,x+11,102,x-48,68,x-113,31,x-95,5,x-49,9,
+    x+10,13,x-9,-97,x+10,-198,463,-198,489,-198,528+k,-198,
+    551+k,-90,505+k,83,542+k,218],k?'#281c20':'#fffcf4',0,true)
   }
+  // Diffuse orange at the cheek, a lighter chin and a warm tint below
+  // each band keep the white saddle in the same light as the trunk.
+  ctx.fillStyle=paint(0,H,0,-B,[[0,'#7819043a'],[.22,'#ffe2a708'],[.64,'#81250000'],[1,'#ffd99245']])
+  ctx.fillRect(0,-B,840,H+B)
+  curve([23,-34,58,-57,103,-50,150,-37],'#ffd0748c',3.6)
  }else if(id===46){
   curve([92,46,124,152,317,226,500,211,671,192,723,65,841,52,836,-9,832,-43,811,-46,672,7,593,4,474,50,374,89,280,104,225,94,177,81,157,37,92,46],coal,0,true)
   oval(472,114,132,38,'#2f74ed',-.1)
@@ -192,8 +199,8 @@ function pigment(id,H,B,ex,ey,G,palette,form){
  }
  const rise=paint(60,0,830,0,[[0,'#4915160a'],[.21,'#e3936e13'],[.39,'#caecf015'],[.63,'#23645306'],[.96,'#1808171d']])
  ctx.fillStyle=rise;ctx.fillRect(0,-290,1000,580)
- streak(H*.34,2.4,'#14233164',.18)
- streak(H*.34+2,1.45,'#ffeac073',.18)
+ streak(H*.34,quiet?1.35:2.4,quiet?'#14233139':'#14233164',.18)
+ streak(H*.34+2,quiet?.95:1.45,quiet?'#ffeac041':'#ffeac073',.18)
  const skin=new T.CanvasTexture(canvas)
  skin.colorSpace=T.SRGBColorSpace
  skin.anisotropy=4
@@ -212,7 +219,7 @@ export function makeFish(id,shade){
  const root=new T.Group()
  root.name=name
  const cx=has(63,65,66,26,20)?800:deep?824:812
- const gillLine=y=>G-95*((y-3)/B)**2+.082*y+1.4*sin(y*.088)
+ const gillLine=y=>G-(id===45?62:95)*((y-3)/B)**2+.082*y+1.4*sin(y*.088)
  const form=x=>{
   if(x<peak){
    const r=max(0,sin(PI/2*x/peak)),t=sat(x/peak)
@@ -224,7 +231,7 @@ export function makeFish(id,shade){
   }
   const t=sat((x-peak)/(cx-peak)),space=cos(PI*.5*t)
   const pinch=ease((x-cx)/44)
-  const power=deep?1.29:drum?1.04:grouper?1.23:1.56
+  const power=id===45?1.63:deep?1.29:drum?1.04:grouper?1.23:1.56
   return [mix(ped,H,pow(space,power))-pinch*(ped-6),mix(-ped,-B,pow(space,power-.04))+pinch*(ped-6),
    mix(W*.158,W,pow(space,power+.17))*(1-pinch)]
  }
@@ -326,7 +333,9 @@ export function makeFish(id,shade){
   grid(0,158,24,(u,v)=>{
    const x=xAt(u),p=section(x,v,low,s)
    const socket=bell(x-X,R*1.2)*bell(p[1]-Y,R*1.13)
-   return [p,grey(1-.48*socket-.13*bell(x-G-25,42)*bell(p[1]+11,29)),low&&x<=jawLen?jaw(x):undefined]
+   const rootShade=.13*bell(x-G-25,42)*bell(p[1]+11,29)
+   const wingShade=id===45?.33*bell(x-G-97,93)*bell(p[1]+67,52):0
+   return [p,grey(1-.48*socket-rootShade-wingShade),low&&x<=jawLen?jaw(x):undefined]
   },s>0)
  }
  for(const low of [false,true]){
@@ -416,7 +425,15 @@ export function makeFish(id,shade){
     color.lerp(tintColor(spots),ease((rings-.35)/.4)*.91)
    }
    if(id===35&&role==='first')color.lerp(tintColor('#1a1922'),ease((v-.66)/.16))
-   else if(id===45||id===46){
+   else if(id===45){
+    // Pigment follows the rays around the curved free margin, including
+    // the leading and trailing edges of the rounded caudal paddle.
+    const skirt=role==='tail'?abs(2*u-1)**5:0
+    const at=v+.021*cos(7*u)
+    const band=ease((at-.76)/.07)*(1-ease((at-.94)/.075))
+    color.lerp(tintColor('#100e16'),max(band,.88*ease((skirt-.44)/.45)))
+    color.lerp(tintColor('#efc587'),.45*ease((at-.976)/.034))
+   }else if(id===46){
     const band=ease((v-.72)/.11)*(1-ease((v-.91)/.08))
     color.lerp(tintColor('#141720'),band)
     if(v>.96)color.lerp(tintColor('#f6e3be'),.83)
@@ -435,7 +452,7 @@ export function makeFish(id,shade){
  }
  const tintColor=tint
  const axial=(x,s)=>[x,form(x)[s===1?0:1]-s*3,0]
- const crestEnd=has(18,43)?417:id===34?441:has(45,46,47)?441:id===66?420:has(27,63,65)?446:485
+ const crestEnd=has(18,43)?417:id===45?460:id===34?441:has(46,47)?441:id===66?420:has(27,63,65)?446:485
  const end=has(63,65)?544:id===66?579:has(46,47)?767:has(18,43,22,34)?750:720
  const split=has(19,34,20,63,65)
  function sail(start,stop,height,count,role,sign){
@@ -456,7 +473,12 @@ export function makeFish(id,shade){
   fan({count,base:foot,tip:u=>{
     const pp=foot(u),v=heightAt(u)
     const sweep=mix(startOffset,finish,u)+sin(PI*u)*(low?26:stiff?14:28)
-    return [pp[0]+sweep,pp[1]+sign*(height*v+4),0]
+   const x=pp[0]+sweep
+   // Follow the back at the swept tip, especially near the narrow wrist.
+   // The old height sampled at the root left a gap under the last ray.
+   const socket=sign===1?0:1
+   const y=mix(pp[1],form(x)[socket]-sign*11,ease((u-.62)/.38))
+   return [x,y+sign*(height*v+4),0]
    },role,sign,thickness:1.36,rib:stiff?1.16:.88,scallop:spiny?height*.132:1.48,
    rootColor:id===36&&sign>0?'#605d49':web,edge:beak?'#59eee2':id===24?'#6b2727':trim})
  }
@@ -474,6 +496,10 @@ export function makeFish(id,shade){
   const round=deep||grouper||has(22,52,27)
   const offset=u=>[arm+u*20,B*(.08-u*.41),s*(width(arm+u*20,B*(.08-u*.41))+1)]
   fan({count:16,role:'pectoral',base:offset,tip:u=>{
+    if(id===45){
+     const a=-.76+2.04*u
+     return [arm+70+100*cos(a),-46-85*sin(a),s*(W+20+52*cos(a))]
+    }
     const x=arm+(round?length*(.46+.59*sin(.7+u*2.41)):length*(1-.772*u))
     const y=round?B*(.12-.81*u)-9*sin(PI*u):B*(-.025-.41*u-.16*sin(PI*u))
     return [x,y,s*(W+(round?56:39)*(1-.63*u)+11*sin(PI*u))]
@@ -488,6 +514,10 @@ export function makeFish(id,shade){
  const rounded=fork<0
  const tailTip=u=>{
   const t=2*u-1,k=abs(t)
+  if(id===45){
+   const a=t*1.27
+   return [1000+fork*(1-cos(a))/(1-cos(1.27)),span*sin(a)/sin(1.27),0]
+  }
   const edge=drum?1000-(id===18?76:58)*k**1.13:rounded?1000+fork*(1-sqrt(max(0,1-k*k))):1000-fork*(1-k**1.61)-(id===26?46:0)
   const y=t*span*(t>0&&id===26?1.25:1)
   return [edge,y,0]
@@ -527,7 +557,7 @@ export function makeFish(id,shade){
  }
  const up=vec(0,1,0),out=vec(0,0,1),long=vec(1,0,0)
  const beats=deep?6+(id%3):speed?7:grouper?4+(id%2):6
- const phase=t=>t*tau*beats/4+.48*sin(PI*t)+id*.31
+ const phase=t=>t*tau*beats/4+.48*sin(PI*t)+id*.31+(id===45?.66*sin(tau*t):0)
  const breath=t=>tau*t*(grouper?.75:deep?1.25:1)
  for(let j=0;j<spine.length;j++){
   const q=j/(spine.length-1)
@@ -538,7 +568,7 @@ export function makeFish(id,shade){
  for(const s of [1,-1]){
   const [flap,wing,vent]=support[s]
   animate(flap,up,t=>-s*.024*(1+sin(breath(t)-.94)))
-  animate(wing,up,t=>s*((deep?.15:.084)*sin(phase(t)+.42)-.057))
+  animate(wing,up,t=>id===45?s*(.17*sin(phase(t)+.42+s*.67)-.046):s*((deep?.15:.084)*sin(phase(t)+.42)-.057))
   animate(vent,long,t=>s*.115*sin(phase(t)-.61))
  }
  const clip=new T.AnimationClip('Reef swim',4,tracks)

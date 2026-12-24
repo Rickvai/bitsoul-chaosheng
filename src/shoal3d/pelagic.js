@@ -31,8 +31,8 @@ const fleet={
  [[272,436,329,43,6,'spine'],[443,818,508,58,32,'long']],[[531,808,592,42,22,'long']],null,6],
 29:['刺鲅',[0,150,9,16,257,155,0],[63,59,43,397,.74,.73,10],[943,99,95,17],[104,-14,24,352],'071837 10589a afcee0 527997',
  [[307,619,351,55,25,'spine'],[648,703,719,40,13]],[[660,718,728,30,12]],[8,9],7],
-30:['太平洋蓝鳍金枪鱼',[0,106,19,16,245,128,1],[130,120,100,399,.83,.56,12],[938,165,160,26],[154,-9,43,316],'051532 143b6a a6bfd4 a89958',
- [[311,541,365,88,14,'spine'],[549,625,654,72,13]],[[591,650,682,56,14]],[9,8],5],
+30:['太平洋蓝鳍金枪鱼',[0,112,19,17,245,128,1],[136,123,104,384,.86,.55,13],[926,174,169,24],[162,-15,31,316],'051532 103e72 a0bacb a89958',
+ [[299,532,358,62,14,'spine'],[543,616,638,105,13,'scythe']],[[591,650,682,73,14]],[9,8],5],
 31:['纺锤鰤',[0,109,15,24,235,110,0],[105,92,61,354,.84,.69,17],[908,118,114,13],[155,-9,32,274],'182939 235d73 e3d2a1 edba46',
  [[285,435,335,40,7,'spine'],[447,809,516,50,30,'long']],[[511,804,579,39,19,'long']],null,7],
 33:['浪人鲹',[0,119,29,20,243,134,-21],[178,126,88,331,.94,.51,18],[874,151,148,19],[287,38,51,316],'1b242b 4f656a 9ea7a4 788384',
@@ -169,6 +169,10 @@ function skinMap(id,palette,gill,eyex,eyey,h,stem,canal){
   }
  }
  if(id===4||id===30||id===58){
+  if(id===30){
+   bars(310,748,14,-.79,-.074,9,6.4,0xe1f7ff,.22,1.4)
+   stroke(232,847,x=>.18+.08*bump(x-395,166),.049,0x378da9,.26)
+  }
   const a=id===4?.68:.38
   for(let i=0;i<13;i++)for(let k=0;k<5;k++){
    const x=321+33*i+k*2
@@ -235,7 +239,7 @@ export function makeFish(id,shade=()=>{}){
  const cheek=op-nose,neutral=snout,gaze=ex-nose
  const jawEnd=nose+jawLen,gillDepth=.105*cheek
  const chin=id===1?14:id===37?-5:id===57?8:3
- const slope=id===2?.99:id===33?.727:id===40?.689:id===39?.74:id===57?.69:id===15?.64:id===1?.42:.47
+ const slope=id===2?.99:id===33?.727:id===40?.689:id===39?.74:id===57?.69:id===15?.64:id===1?.42:id===30?.56:.47
  const blunt=max(slope,(ey+1.23*r+4-snout*.3)/height)
  const tip=pin?.09:flat?.15:.107
  // Separate the crown, belly and beam. The raised forehead of the dorado
@@ -469,7 +473,16 @@ export function makeFish(id,shade=()=>{}){
   oval(pupil,at(-.044,.023,.272),axes(pr,pr,.24),(u,v)=>tone(0x05080a,0x213649,.29+.21*sin(tau*u)),0,36,13)
   oval(pearl,at(-.226,.277,.483),axes(.111,.063,.025),0xfaffff,0,12,6)
   oval(pearl,at(-.033,.345,.48),axes(.035,.025,.019),0xeaffff,0,8,5)
-  if(keel)for(const k of [-1,0,1]){
+  if(id===30){
+   // A wide dark keel with a tapered foil section separates two short
+   // accessory ridges on each side of the bluefin's caudal peduncle.
+   for(const k of [-1,0,1])mesh(special,22,8,(u,v)=>{
+    const x=mix(stem-(k?30:85),fork-9,u),q=sin(PI*u),a=tau*v
+    const y=k*wrist*(.63-.33*u)+q*(k?1.35:3.2)*sin(a)
+    const z=(.5+.5*cos(a))*q*(k?5:14)
+    return [point(x,y,s,z-.4),k?0x73869a:0x0a1621]
+   },s<0)
+  }else if(keel)for(const k of [-1,0,1]){
    tube(special,22,6,t=>point(mix(stem-81,fork-13,t),k*wrist*(.56-.31*t),s,k===0?-.29:.44),
     t=>.082+(k?1:2)*sin(PI*t),k?0x65737a:0x90a9b5)
   }
@@ -538,6 +551,10 @@ export function makeFish(id,shade=()=>{}){
   const dark=yellow?0x715422:id===2&&s>0?0x032052:navy
   const pale=yellow?0xffd936:id===2&&s>0?0x175b98:kind==='spine'?0x86979d:accent
   const paint=(u,v,t,p)=>{
+   if(id===30&&kind!=='spine'){
+    const web=s>0?tone(0x552626,0xb67c4d,t):tone(0x6c5625,0xe2ba49,t)
+    return web.lerp(readColor(navy),smooth(.84,1,v))
+   }
    if(kind==='sail'){
     const a=cos(tau*(u*15+.4*sin(v*14)+.17*sin(u*47))),b=cos(tau*(v*5.4+.15*sin(u*16)))
     if(a+b>1.014&&v>.12&&v<.95)return tone(0x010611,0x061832,v)
@@ -577,6 +594,7 @@ export function makeFish(id,shade=()=>{}){
    return point(x,y,s,-1.4)
   }
   const finPaint=(u,v,t,p)=>{
+   if(id===30)return tone(0x051323,0x405365,t*.8)
    if(long)return tone(0x0f2947,0xbfcbd3,.22+.53*t+.34*smooth(.83,.986,v)-.35*bump(v-.62,.11))
    return tone(navy,id===2||id===40?accent:0x82969f,t*.81+.19*cos(4*v))
   }
@@ -595,8 +613,9 @@ export function makeFish(id,shade=()=>{}){
    const n=lets[s>0?0:1],list=s>0?dorsals:anals,start=list.at(-1)[1]+10
    for(let i=0;i<n;i++){
     const f=n===1?.15:i/(n-1),x=mix(start,stem-22,f),y=center(x,s)[1]
-    const w=n===1?26:min(24,(stem-start)/n*.91)*(1.14-.33*f),h=mix(pin?7:14,pin?4:7,f)
+    const w=n===1?26:min(24,(stem-start)/n*.91)*(1.14-.33*f),h=mix(pin?7:id===30?18:14,pin?4:id===30?10:7,f)
     fin({count:4,base:u=>center(x+w*u,s),rim:[[0,x+1.27*w,y+s*h,0],[.56,x+.9*w,y+s*h*.5,0],[1,x+w,center(x+w,s)[1]+s,0]],
+     paint:id===30?(u,v,t)=>tone(0xf3c450,0x192433,smooth(.69,.98,v)):null,
      crest:-.58,thin:true,fold:.13,rib:.46,dark:tuna?0x91662b:navy,pale:tuna?0xffda47:accent})
    }
   }
@@ -681,7 +700,9 @@ export function makeFish(id,shade=()=>{}){
  const flexible=pin||id===1||id===57||id===41
  for(let i=0;i<ribs.length;i++){
   const x=(ribs[i]-nose)/(1000-nose)
-  const gain=(flexible?1.32:bill?.91:id===15?.64:1)*[.018,.016,.036,.052,.092,.114,.128,.139,.10][i]
+  // Thunniform propulsion keeps the shoulder stable and concentrates
+  // angular displacement in the last vertebrae and the caudal wrist.
+  const gain=(flexible?1.32:bill?.91:id===15?.64:tuna?.50+.84*smooth(.49,.92,x):1)*[.018,.016,.036,.052,.092,.114,.128,.139,.10][i]
   movement(i,[0,1,0],t=>gain*sin(thrust(t)-x*x*(flexible?5.4:4.72))*(.75+.236*cos(t*PI+phase)))
  }
  movement(jaw,[0,0,1],t=>(pin?.008:bill?.018:.027)*(1+sin(PI*2*t+phase)))

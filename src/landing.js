@@ -711,7 +711,8 @@ function paintLanding(){
  if(reveal<1)landingBoil(n,1-reveal)
  if(reveal>0){
   C.save();C.globalAlpha*=reveal;
-  drawNetFish(selected,f.x,f.y,f.width,f.angle,f.spin,f.wet,f.yaw);
+  if(lineTrip&&lift)lineTrip.catchView.lift(frame,n)
+  else drawNetFish(selected,f.x,f.y,f.width,f.angle,f.spin,f.wet,f.yaw);
   C.restore()
  }
  if(lineTrip&&big)lineTrip.scoop(frame,n,true)

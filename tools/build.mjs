@@ -22,7 +22,7 @@ const modules = [
   'ambush', 'castarm', 'baitball', 'huntprint', 'netpair', 'runpair',
   'snood', 'tandem', 'game',
 ]
-if (handline) modules.splice(-1, 0, 'seafate', 'skywake', 'handforce', 'keepsake', 'surface-log', 'gyotaku', 'handline')
+if (handline) modules.splice(-1, 0, 'seafate', 'skywake', 'handforce', 'keepsake', 'surface-log', 'gyotaku', 'orders', 'catch-scale', 'handline')
 let code = modules.map(name => load('src/' + name + '.js')).join('\n')
 // Preserve the shared loader's texture order without decoding a subsea panorama.
 if (handline) {
@@ -36,7 +36,7 @@ if (handline) {
 let template = load('src/template.html')
 if (handline) template = template
   .replace(/<title>.*?<\/title>/, '<title>潮生 · 听海 | 手线海钓</title>')
-  .replace(/aria-label="[^"]*"/, 'aria-label="潮生听海。开局按 1、2、3 选虾饵、鱼块、拟饵。轻点空格自动放线，长按松手定深，线绷直再按住，鱼冲松手，入网点一下。B 鱼谱，G 海域，Esc 暂停，H 切换提示。"')
+  .replace(/aria-label="[^"]*"/, 'aria-label="潮生听海。开局按 1、2、3 选虾饵、鱼块、拟饵。轻点空格自动放线，长按松手定深，线绷直再按住，鱼冲松手，入网点一下。J 委托，N 换单，K 接单，B 鱼谱，G 海域，Esc 暂停，H 切换提示。"')
 if(/float\s+grain\(|grain\(gl_FragCoord|filmGrain|Math\.random\(\).*fillRect|i<3500/.test(code))throw Error('Noise or paper-speckle pass found')
 if(/media\/(reef|trench|glove|moon)\.png/.test(code+template))throw Error('Legacy rough artwork must not ship')
 

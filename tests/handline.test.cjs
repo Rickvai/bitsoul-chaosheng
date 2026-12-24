@@ -507,3 +507,163 @@ test('a false nibble remains anonymous, one real take follows, bait and forecast
   assert.equal(s.turn,1)
  })
 })
+
+test('a net is a constant scale across species and weight, with bounded framing',()=>{
+ run(function(){
+  const view=lineTrip.catchView
+  assert.equal(view.length(45,.07),9)
+  assert.equal(view.length(30,35),126)
+  assert.ok(view.distance(30,35,.39)>10*view.distance(45,.07,.55))
+  for(let i=0;i<catalog.length;i++){
+   const normal=catalog[i][1]
+   assert.ok(view.length(i,normal*1.6)>view.length(i,normal*.7))
+   for(const ratio of [.15,.4,.95]){
+    const span=view.distance(i,normal,ratio)
+    assert.ok(span>0&&span<=1012&&span*ratio<=270.001)
+   }
+  }
+ })
+})
+
+test('timed orders use the actual landed fish and bait depth, pay once and survive a reload',()=>{
+ run(function(){
+  atlas={naturalWidth:1774};extraAtlas={naturalWidth:1254};floodAtlas={naturalWidth:2016};swimmer=true
+  for(let j=0;j<36;j++)mouthPoints[j]=geometry[j].nose
+  const down=(code='Space')=>events.keydown({code,preventDefault(){}})
+  const up=(code='Space')=>events.keyup({code})
+  const tap=code=>{down(code);up(code)}
+  const wait=(fn,seconds=25)=>{
+   for(let i=0;i<seconds/step&&!fn();i++)stepGame(step)
+   assert.ok(fn(),JSON.stringify({play,selected,site,flood,age,depth:rope.depth,loss:s.loss}))
+  }
+  mounted=true
+  lineTrip.init()
+  const {orders,state:s}=lineTrip
+  const {m,rows}=orders
+  const accept=index=>{
+   if(!m.open)tap('KeyJ')
+   assert.ok(m.open)
+   for(let i=0;i<rows.length&&m.offer!==index;i++)tap('KeyN')
+   assert.equal(m.offer,index)
+   const order=rows[index],route=orders.info(order)
+   tap('KeyK')
+   assert.equal(m.active.id,order.id)
+   assert.equal(m.time,order.seconds)
+   assert.ok(order.pay>0)
+   assert.equal(play,'ready')
+   assert.deepEqual([site,flood,s.bait],[route.area,route.high,route.bait])
+   assert.equal(selected,-1)
+  }
+  const catchOne=(id,mode='auto')=>{
+   const points=m.points,wins=m.wins,count=s.count,order=m.active
+   down()
+   if(mode==='deep')wait(()=>rope.depth>=7)
+   up()
+   wait(()=>play==='nibble')
+   assert.equal(selected,-1)
+   // Choose the midpoint of a real interval, including improbable bycatch.
+   const slot=port().fish.indexOf(id)
+   assert.ok(slot>=0)
+   Math.random=()=>{
+    const p=seaOdds(site,flood,s.weather,rope.depth,s.bait)
+    return p.slice(0,slot).reduce((sum,row)=>sum+row.prob,0)+p[slot].prob/2
+   }
+   wait(()=>play==='bite')
+   Math.random=()=>.48
+   assert.equal(selected,id)
+   down()
+   wait(()=>play==='fight',.25)
+   for(let i=0;i<80/step&&play==='fight';i++){
+    if(duel.warn||duel.rushing){if(held)up()}
+    else if(!held)down()
+    stepGame(step)
+   }
+   up()
+   assert.equal(play,'net',s.loss)
+   assert.deepEqual([m.wins,m.points,s.count],[wins,points,count])
+   if(mode==='expire'){
+    // Let the deadline pass before the scoop. The ordinary log must still work.
+    orders.tick(m.time+step,false)
+    assert.equal(m.active,null)
+   }
+   wait(()=>landingPass.band>0)
+   tap()
+   wait(()=>play==='won'&&age>.6)
+   assert.equal(s.count,count+1)
+   assert.ok(s.log[id].count>0)
+   const reward=mode==='auto'&&(order.id===null||id===order.id)
+   assert.equal(m.points,points+(reward?order.pay:0))
+   assert.equal(m.wins,wins+Number(reward))
+   assert.equal(m.active===null,reward||mode==='expire')
+   const after=m.points
+   lineTrip.land()
+   assert.equal(m.points,after)
+   assert.equal(s.count,count+1)
+  }
+  assert.equal(m.open,false)
+  wait(()=>m.open,3)
+  assert.equal(m.active,null)
+  accept(0)
+  stepGame(step)
+  const left=m.time
+  assert.ok(left>0&&left<rows[0].seconds)
+  tap('Escape')
+  for(let i=0;i<2/step;i++)stepGame(step)
+  assert.equal(m.time,left)
+  tap('Escape')
+  catchOne(46)
+  catchOne(45)
+  accept(1)
+  catchOne(30)
+  accept(2)
+  const shallow=port().fish[0]
+  assert.equal(orders.qualifies(rows[2],shallow,4,site,flood),true)
+  assert.equal(orders.qualifies(rows[2],shallow,4.01,site,flood),false)
+  assert.equal(orders.qualifies(rows[2],port().fish[3],2,site,flood),false)
+  catchOne(shallow,'deep')
+  assert.ok(s.manual&&s.meters>4)
+  catchOne(shallow)
+  assert.ok(!s.manual&&s.meters<=4)
+  accept(0)
+  catchOne(45,'expire')
+  assert.equal(m.wins,3)
+  assert.equal(s.count,6)
+  const reload=createHandlineTrip()
+  reload.init()
+  assert.deepEqual([reload.orders.m.wins,reload.orders.m.points,reload.state.count],[3,m.points,6])
+  assert.equal(reload.orders.m.active,null)
+ })
+})
+
+test('all advertised routes are fishable from any tide or forecast without promising a catch',()=>{
+ run(function(){
+  lineTrip.init()
+  const {orders,state:s}=lineTrip
+  const {m,rows}=orders
+  for(const area of [0,1,2,3])for(const high of [false,true])for(const turn of [0,3,6]){
+   Object.assign(s,{area,high,turn})
+   for(const order of rows){
+    const r=orders.info(order)
+    assert.ok(r.depth>=1&&r.depth<=ports[r.area].bed)
+    if(order.id===null)assert.deepEqual([r.area,r.high],[area,high])
+    const weather=([1,2,0,0][r.area]+turn/3)%3
+    const odds=seaOdds(r.area,r.high,weather,r.depth,r.bait)
+    const eligible=odds.filter(row=>orders.qualifies(order,row.id,r.depth,r.area,r.high))
+    assert.equal(eligible.length,order.id===null?3:1)
+    assert.ok(eligible.every(row=>row.prob>0&&row.prob<1))
+    assert.ok(odds.some(row=>!eligible.includes(row)&&row.prob>0))
+    assert.equal(odds.findIndex(row=>row.id===eligible[0].id)%3,r.bait)
+   }
+   assert.deepEqual([s.area,s.high,s.turn,selected],[area,high,turn,-1])
+  }
+  orders.toggle()
+  orders.tick(90,true)
+  assert.equal(m.open,false)
+  const reload=createHandlineTrip()
+  reload.init()
+  assert.equal(reload.orders.m.auto,false)
+  reload.orders.act()
+  assert.equal(reload.orders.m.open,true)
+  assert.equal(reload.orders.m.active,null)
+ })
+})

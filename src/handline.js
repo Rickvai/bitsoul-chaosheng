@@ -14,6 +14,8 @@ function createHandlineTrip(){
  const weatherAt=i=>([1,2,0,0][i]+Math.floor(state.turn/3))%3
  const active=()=>['drop','nibble','bite','fight','net'].includes(play)
  const free=()=>!!(duel&&(duel.warn||duel.rushing))
+ const orders=createOrders(state,weatherAt,readyTrip,save)
+ const catchView=createCatchView(orders,readyTrip)
  const chart=createSurfaceLog(state,skies,weatherAt,label,primary,readyTrip,save)
  const quietPrint=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
  const print=createCatchPrint(state,skies,label,smallLink,cast,quietPrint)
@@ -34,7 +36,7 @@ function createHandlineTrip(){
  function save(){
   const {log,area,high,turn,help,bait}=state
   try{
-   localStorage.setItem(storeKey,JSON.stringify({log,area,high,turn,help,bait}))
+   localStorage.setItem(storeKey,JSON.stringify({log,area,high,turn,help,bait,orders:orders.record()}))
    state.saved=true
   }catch{state.saved=false}
  }
@@ -42,6 +44,7 @@ function createHandlineTrip(){
   let data
   try{data=JSON.parse(localStorage.getItem(storeKey))}catch{}
   if(!data||typeof data!=='object')data={}
+  orders.read(data.orders)
   if(Number.isInteger(data.area)&&ports[data.area])state.area=data.area
   state.high=data.high===true
   if(Number.isInteger(data.bait)&&data.bait>=0&&data.bait<3)state.bait=data.bait
@@ -96,6 +99,7 @@ function createHandlineTrip(){
  }
  function cast(key){
   readyTrip()
+  orders.begin()
   state.sinkKey=key
   state.seed=random()
   state.delay=1.14+random()*1.62
@@ -110,7 +114,7 @@ function createHandlineTrip(){
   state.sinkKey=null
   state.manual=state.manual||age>=.25
   if(state.manual)state.target=cl(rope.depth,1,port().bed)
-  else state.target=port().bed*[.44,.29,.66][state.weather]
+  else state.target=orders.target()??port().bed*[.44,.29,.66][state.weather]
   held=false
  }
  function resolveCast(){
@@ -138,6 +142,7 @@ function createHandlineTrip(){
   else if(before.trip)entry.trip=before.trip
   state.record=max(state.record,mass)
   state.count++
+  orders.caught(selected,state.meters)
   resolveCast()
   go('won')
   hit=[]
@@ -145,6 +150,7 @@ function createHandlineTrip(){
  function lost(reason){
   if(play==='lost'||play==='won')return
   clear()
+  orders.m.eligible=false
   state.loss=reason
   state.explain=reason.includes('断')||reason.includes('太猛')?'手线猛地一紧就松开，力道缓了再收':
    reason.includes('礁')?'收线时往侧面带，别让鱼钻进礁缝':
@@ -186,6 +192,8 @@ function createHandlineTrip(){
   splash(13,.72)
  }
  function step(dt){
+  if(!paused&&!document.hidden&&!print.active&&!state.page)
+   orders.tick(dt,play==='ready'||play==='lost'||play==='won')
   steer(dt)
   const wave=elevation(boat.x,boat.z,t)*(state.weather===2?1.27:1)
   if(play==='drop'||play==='nibble'||play==='bite'){
@@ -348,7 +356,7 @@ function createHandlineTrip(){
   if(!mounted||!visible()||e.altKey||e.metaKey||e.ctrlKey||e.repeat)return
   const k=e.code
   const baitKey=play==='ready'&&!paused&&/^Digit[1-3]$/.test(k)
-  if(!baitKey&&!['KeyB','KeyG','KeyT','KeyF','KeyH','KeyM','KeyR','Escape','KeyP','Space','Enter','ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(k)&&!(state.page&&/^Digit[1-9]$/.test(k)))return
+  if(!baitKey&&!['KeyJ','KeyN','KeyK','KeyB','KeyG','KeyT','KeyF','KeyH','KeyM','KeyR','Escape','KeyP','Space','Enter','ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(k)&&!(state.page&&/^Digit[1-9]$/.test(k)))return
   e.preventDefault()
   lastControl='keys'
   if(!muted)unlock()
@@ -360,6 +368,11 @@ function createHandlineTrip(){
     else if(print.still)print.save()
    }
    return
+  }
+  if(!active()&&!paused){
+   if(k==='KeyJ'){if(play!=='ready')readyTrip();orders.act();return}
+   if(k==='KeyN'&&orders.m.open&&!orders.m.active){orders.next();return}
+   if(k==='KeyK'&&orders.m.open){if(orders.m.active)orders.sail(orders.m.active);else orders.accept();return}
   }
   if(k==='KeyT'&&play==='won'&&!paused){print.show();return}
   if(baitKey)return chooseBait(Number(k.at(-1))-1)
@@ -778,6 +791,7 @@ function createHandlineTrip(){
   else if(play==='won'||play==='lost')result()
   else playing()
   menu()
+  catchView.paint()
  }
- return {init,step,paint:paintTrip,land,lost,clear,state,wrist,highlight,scoop,contact,print}
+ return {init,step,orders,catchView,paint:paintTrip,land,lost,clear,state,wrist,highlight,scoop,contact,print}
 }

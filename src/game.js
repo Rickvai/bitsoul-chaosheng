@@ -3282,7 +3282,7 @@ function landing(rel,u){
  const ease=(a,b)=>gripEase(u,a,b);
  const frame=landingFrame(u);
  if(frame.stroke&&lineTrip)lineTrip.print.adjustLift(frame);
- if(lineTrip&&play==='won')globalThis.chaoshengFish?.arrange(selected,frame,age);
+ if(lineTrip&&play==='won')lineTrip.catchView.arrange(selected,frame,age);
  const {rig,large,shine,foam,leave,base,surface,netX,fit,span,h,fishX,fishY,tilt}=frame;
  const fishW=span*(1-.29*leave),width=fishW*fit;
  const stroke=frame.stroke;
@@ -3314,7 +3314,7 @@ function landing(rel,u){
  shade(contactX,level+13,large?width*.49:270,large?35:24,(large?.42:.59)*exit);
  bambooFrame(frame);
  const originY=-rig.y[selected]*fishW*.001;
- const drawBody=()=>frame.model?globalThis.chaoshengFish.land(C,selected,frame.model,yaw,roll,t):
+ const drawBody=()=>frame.model?lineTrip.catchView.land(C,selected,frame.model,yaw,roll):
     stroke&&swimmer?swimmer(selected,0,originY,fishW,phase,yaw,roll,0,-1,0,stroke):
     fishArt(selected,0,originY,fishW,phase,yaw,roll);
  if(stroke&&lineTrip)lineTrip.print.pose={originY,fishW,phase,yaw,roll,stroke,tilt,fishX,fishY,large,fit};
