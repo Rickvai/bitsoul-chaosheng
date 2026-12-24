@@ -9,8 +9,10 @@ assert.ok(body.includes('function chaseLure'))
 const events={},store=new Map(),node={getContext:()=>({}),addEventListener(){},decode:()=>new Promise(()=>{})}
 const window={addEventListener(k,v){events[k]=v}}
 const out={sha:hash,rows:[],failure:[],fallback:0,reload:0}
-const globals={store,window,parent:window,geometry:require('./mouth.json'),Path2D:class{ellipse(){} moveTo(){} quadraticCurveTo(){} lineTo(){}},document:{addEventListener(){},querySelector:()=>node},Image:class{decode(){return node.decode()}},location:{protocol:'file:'},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},Math:Object.assign(Object.create(Math),{random:()=>.5}),out,events,assert}
+const globals={highWater:process.env.TIDE==='flood',store,window,parent:window,geometry:require('./mouth.json'),Path2D:class{ellipse(){} moveTo(){} quadraticCurveTo(){} lineTo(){}},document:{addEventListener(){},querySelector:()=>node},Image:class{decode(){return node.decode()}},location:{protocol:'file:'},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},Math:Object.assign(Object.create(Math),{random:()=>.5}),out,events,assert}
 function probe(){
+ applyTide(highWater)
+ floodAtlas={naturalWidth:2016}
  atlas={naturalWidth:1774};extraAtlas={naturalWidth:1254};swimmer=true
  for(let j=0;j<36;j++)mouthPoints[j]=geometry[j].nose
  muted=true

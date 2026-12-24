@@ -15,6 +15,9 @@ const flankGeometry=[],flankDepth=[.122,.116,.092,.165];
 // The sail, eel and jack in particular sit well off the atlas midline.
 const flankRoot=[114,111,119,337,325,339,588,569,560,798,779,765,
  123,125,126,132,324,325,328,322,532,530,536,555,739,730,733,729,930,926,929,927,1133,1126,1120,1125];
+for(const m of floodPlates){
+ flankHeight.push(m.height);flankOffset.push(m.offset);flankRoot.push(m.row[0])
+}
 function flankMeasure(id){
  let shape=flankGeometry[id];
  if(shape)return shape;
@@ -25,7 +28,7 @@ function flankMeasure(id){
  const power=mix(ray*ray,ray,eel*.79)*mix(1,ray*ray,swift*.91);
  const edge=fin*1.15*(id===8?.5:1);
  return flankGeometry[id]={
-  root:(a[2]+.5*a[4]-flankRoot[id]*a[0].naturalWidth/(id<12?1774:1254))/a[3],
+  root:(a[2]+.5*a[4]-flankRoot[id]*(id>=36?1:a[0].naturalWidth/(id<12?1774:1254)))/a[3],
   power,edge,eel,delay:.17*(5.14+3.66*eel-1.28*swift)-.73*fin,
   bend:(.136+.019*eel-(id===8?.044:0))*power+.028*edge,
   fit:min(1,.53*a[3]/a[4]),flat:min(.86,.36*a[3]/a[4]),

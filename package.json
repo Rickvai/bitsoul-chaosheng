@@ -1,6 +1,6 @@
 {
   "name": "bitsoul-chaosheng",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "潮生 · 一竿江湖 | Watercolor handline fishing in the browser",
   "author": "Rickvai",
   "license": "MIT",
@@ -12,7 +12,7 @@
     "build": "node tools/build.mjs",
     "build:bitsoul": "node tools/build.mjs --bitsoul",
     "pages": "node tools/build.mjs --pages",
-    "test": "node --test tests/bundle.test.cjs tests/rhythm.test.cjs tests/bait.test.cjs tests/tandem.test.cjs tests/replay.test.cjs tests/difficulty.test.cjs",
+    "test": "node tools/test.mjs",
     "check": "npm run build && npm test"
   }
 }

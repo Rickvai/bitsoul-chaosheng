@@ -476,7 +476,7 @@ function drawStroke(f,dt,stroke){
  return dx
 }
 function longMark(s){return Number.isFinite(s?.longest)&&s.longest>=.20&&s.longest<=.48001?s.longest:0}
-function longCount(){let n=0;for(let i=0;i<36;i++)if(longMark(historyBook[i]))n++;return n}
+function longCount(){let n=0;for(let i=0;i<catalog.length;i++)if(longMark(historyBook[i]))n++;return n}
 // A compact trace on the print follows the actual loads of the winning cast.
 // Collect at 20 Hz. Store 72 peaks only when that species sets a new mark.
 function sampleGrip(f){
@@ -503,8 +503,8 @@ function practiceShown(){
 function practiceNext(id){
  const order=beginnerPath.flatMap((row,i)=>row.map(slot=>ports[i].fish[slot]));
  if(!longMark(historyBook[id]))return practiceGoal(id);
- for(let j=1;j<36;j++){
-  const other=order[(order.indexOf(id)+j)%36];
+ for(let j=1;j<order.length;j++){
+  const other=order[(order.indexOf(id)+j)%order.length];
   if(!longMark(historyBook[other]))return practiceGoal(other)
  }
  return null
@@ -671,12 +671,12 @@ function folioWin(bonus,goal){
  const page=folioPage(selected),n=folioCount(page);
  if(lesson.practice){
   lesson.branch=practiceNext(selected);
-  return drawMessage(duel)+(bonus?'顺势放线 +'+bonus+'   ·   ':'')+'长收印  '+longCount()+' / 36   ·   '+(!lesson.branch?'四海印齐':lesson.branch.id===selected?'再试一次，提线后往下拉':'下一尾  '+lesson.branch.name)
+  return drawMessage(duel)+(bonus?'顺势放线 +'+bonus+'   ·   ':'')+'长收印  '+longCount()+' / 72   ·   '+(!lesson.branch?'四海印齐':lesson.branch.id===selected?'再试一次，提线后往下拉':'下一尾  '+lesson.branch.name)
  }
  if(lesson.folio!=null)lesson.branch=folioGoal(lesson.folio);
  const next=lesson.branch||goal;
  const reward=drawMessage(duel)+(bonus?'顺势放线 +'+bonus+'    ·    ':'');
- if(known()===36)return reward+'海鱼谱已集齐    ·    十二封海笺可合影';
+ if(known()===catalog.length)return reward+'海鱼谱已集齐    ·    十二封海笺可合影';
  return reward+'海笺  '+n+' / 3    ·    '+(n===3?(portraitAt(page)?'已合影':'三鱼齐了，去合影'):'再钓 '+(3-n)+' 种可合影')+(folioReady()?'':'    ·    下一尾   '+next.name)
 }
 function nextCastHint(){
@@ -708,7 +708,7 @@ function lessonLabel(){
  const next=afterCatchGoal(),name=next.name;
  if(next.waterGuide)return name.length>4?'去钓'+layers[next.layer]:'钓'+name;
  if(duel?.rush&&!duel.pod&&next.site===site&&next.id!==selected)return name.length>4?'就 地 追 钓':'追钓'+name;
- return name.length>5||known()===36?'放 流 续 钓':'放流，钓'+name
+ return name.length>5||known()===catalog.length?'放 流 续 钓':'放流，钓'+name
 }
 function folioHome(){
  if(play==='won')return folioPage(selected);
@@ -738,7 +738,7 @@ function inFrame(fish){
 function portraitAt(page){
  if(folioCount(page)<3)return null;
  if(!portraits){
-  try{const db=JSON.parse(localStorage.getItem(folioKey));portraits=db&&typeof db==='object'&&!Array.isArray(db)?db:{}}catch{portraits={}}
+  try{const db=JSON.parse(localStorage.getItem(tideKey(folioKey)));portraits=db&&typeof db==='object'&&!Array.isArray(db)?db:{}}catch{portraits={}}
  }
  const a=portraits[page],ids=folioFish(page);
  return Array.isArray(a)&&a.length===3&&a.every((f,j)=>f&&f.id===ids[j]&&f.w===photoWidth(j)&&
@@ -800,11 +800,11 @@ function snapFolio(){
  if(inFrame(a.fish)<3){a.miss=a.clock+2.3;pluck(293,.03,.26,440);return}
  const memory=a.fish.map(({id,x,y,w,beat,yaw,roll})=>({id,x,y,w,beat,yaw,roll,time:a.clock}));
  portraits[a.page]=memory;
- try{localStorage.setItem(folioKey,JSON.stringify(portraits))}catch{a.session=true}
+ try{localStorage.setItem(tideKey(folioKey),JSON.stringify(portraits))}catch{a.session=true}
  a.auto=false;
  showPortrait(memory,false);
  if(play==='won'&&lesson&&!lesson.giant&&folioPage(selected)===a.page){
-  report='已合影   '+folioMarks()+' / 12    ·    '+(known()===36?'海鱼谱已集齐':'下一尾   '+nextGoal(site,true).name)
+  report='已合影   '+folioMarks()+' / 12    ·    '+(known()===catalog.length?'海鱼谱已集齐':'下一尾   '+nextGoal(site,true).name)
  }
  pluck(523,.062,.61,1047);invalidate()
 }

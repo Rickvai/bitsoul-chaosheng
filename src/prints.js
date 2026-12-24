@@ -179,7 +179,7 @@ function showPrint(){
   action('再战    '+paceText(rival.ticks)+' 秒   ›',720,742,344,racePrint,true)
  }else if(impression(rubbing.id)?.pace===undefined&&impression(rubbing.id)){
   action('重钓    '+impression(rubbing.id).kg.toFixed(2)+' kg   ›',720,742,344,racePrint,true)
- }else tx('海鱼谱    ·    '+known()+' / 36     大物鱼拓    ·    '+printCount()+' / 4',720,742,24,ivory);
+ }else tx('海鱼谱    ·    '+known()+' / 72     大物鱼拓    ·    '+printCount()+' / 4',720,742,24,ivory);
  action('存为图片',1183,742,224,savePrint,true)
 }
 // Print from native samples. Intersect each level with a grid edge only once,
@@ -402,7 +402,7 @@ function makePrint(id,i){
  };
  stamp(1266,138+sz*name.length,r?'魁':'渔');
  if(s.returnMark&&r)stamp(1342,138+sz*name.length,'捷');
- const rank=String(1+9*i+p.fish.indexOf(id)).padStart(2,'0');
+ const rank=String((flood?37:1)+9*i+p.fish.indexOf(id)).padStart(2,'0');
  label('卷    '+['一','二','三','四'][i]+'      /      '+rank,1000,102,21,color,kai);
  if(r&&s.returnMark)label('回身快收',1278,637,22,verm,kai);
  if(longMark(s)){

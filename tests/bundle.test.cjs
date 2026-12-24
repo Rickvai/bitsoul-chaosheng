@@ -5,7 +5,7 @@ const { test } = require('node:test')
 const html = readFileSync('dist/index.html', 'utf8')
 
 test('the standalone page embeds all game media and both font subsets', () => {
-  for (const [mime, count] of [['image/webp', 8], ['audio/mp4', 1], ['font/woff2', 2]]) {
+  for (const [mime, count] of [['image/webp', 9], ['audio/mp4', 1], ['font/woff2', 2]]) {
     assert.equal(html.split('data:' + mime + ';base64,').length - 1, count, mime)
   }
   assert.doesNotMatch(html, /<script[^>]*\bsrc=|media\/\w+\.(?:png|m4a)|bs_hub_skin/)

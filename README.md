@@ -1,6 +1,6 @@
 # 潮生 · 一竿江湖
 
-一条手线，一叶小舟。看鱼试饵、咬钩，等它回身时借力收线。四处海域里有 36 种鱼，第一尾从栖霞湾的竹荚鱼开始。
+一条手线，一叶小舟。看鱼试饵、咬钩，等它回身时借力收线。四处海域里有 72 种鱼，第一尾从栖霞湾的竹荚鱼开始。
 
 **[直接玩](https://rickvai.github.io/bitsoul-chaosheng/)** · [BitSoul 入口](https://bitsoul.fun/chaosheng/?from=hub) · [下载单文件离线版](https://github.com/Rickvai/bitsoul-chaosheng/releases/latest/download/BitSoul-Chaosheng.html) · [发行说明与源码包](https://github.com/Rickvai/bitsoul-chaosheng/releases/latest)
 
@@ -25,11 +25,23 @@
   <img src="docs/bite.jpg" alt="竹荚鱼咬钩，橙色圆圈提示拉鱼" width="49%">
 </p>
 
+## 换潮找新鱼
+
+每处海域有 **18 种**鱼。落潮时能钓到原来的九种，涨潮时会游来另外九种。你可以随时在港口换潮，无需等待。
+
+1. 在港口左上角点「换到涨潮」，或在海鱼谱上方点潮水名称。键盘按 **Q**。
+2. 打开海鱼谱，选一处海域。听潮礁有眼斑双锯鱼，逐日洋有蓝枪鱼和剑鱼，望月岬能遇到赤魟。
+3. 点一尾鱼查看水层和饵料，再点「去钓这尾」直接出海。键盘用 **1–9** 选鱼，按 **Enter** 出海。
+
+![听潮礁涨潮时的九种鱼](docs/flood.jpg)
+
+两潮共用一本海鱼谱，远航进度分开留存。使用原来的浏览器和网址，旧版鱼获与鱼拓都能接着用。
+
 ## 再出一趟海
 
 - 看到撒饵提示时，点船头引来猎鱼。等换钓提示亮起再点，或让它游过去，继续钓原来的鱼。
 - 跟着银浪找到鱼群，两尾都咬住再提线，试试一线双鱼。
-- 每个海域都有九种鱼。钓到三种不同的鱼后，回港找海龟。海鱼谱会记下你的发现和重量纪录。
+- 同一潮里钓到三种不同的鱼后，回港找海龟。海鱼谱会记下你的发现和重量纪录。
 
 存档保存在当前浏览器里。GitHub Pages、BitSoul 和本地文件的存档相互独立。离线游玩请先下载完整 HTML，再用浏览器打开。
 
@@ -54,14 +66,17 @@ npm run check
 
 ## 代码导览
 
+- [换潮和新鱼名录](src/tides.js) 保留原有鱼种编号。[换潮测试](tests/tides.test.cjs) 从鱼谱选鱼，逐种检查出海、收鱼和存档。
+- 修改 [涨潮鱼的绘制参数](tools/illustrate.js) 后，在支持 WebP 导出的 Chromium 浏览器里打开 [绘图工具](tools/illustrate.html)，把图片和几何数据分别保存到 `assets/flood.webp` 和 `src/plates.js`。运行游戏无需打开绘图工具。
+
 - [鱼与手线的运动](src/model.js) 和 [主循环](src/game.js) 按固定步长更新。海面由 WebGL 绘制，手、鱼、渔具和交互提示使用 Canvas。
 - [时机提示](src/pullcue.js)、[输入](src/tapline.js)、[咬钩](src/strike.js)、[回身](src/turnback.js) 和 [收网](src/landing.js) 读取同一次出海的状态。收网前脱钩不会记入鱼谱。
 - [构建脚本](tools/build.mjs) 按顺序组合源码并嵌入资源。提交玩法改动时，请运行 `npm run pages` 和 `npm run check`。
-- [难度回归](tests/difficulty.test.cjs) 对 36 种鱼分别模拟三档重量，覆盖放置、连续点击、漏一次、延迟反应等情况。[首次出海测试](tests/rhythm.test.cjs) 单独验证教学保护。
+- [难度回归](tests/difficulty.test.cjs) 在涨潮、落潮下分别对 36 种鱼模拟三档重量，覆盖放置、连续点击、漏一次、延迟反应等情况。[首次出海测试](tests/rhythm.test.cjs) 单独验证教学保护。
 
 ## English
 
-**Chaosheng** is a watercolor handline fishing game for the browser. Tap when the ring closes. After the guided first catch, land two of three actions on regular trips — hook, pull on the turn, and net. The game UI is in Chinese. [Play online](https://rickvai.github.io/bitsoul-chaosheng/) or download the standalone HTML. Build and test with `npm run check` using Node.js 20+.
+**Chaosheng** is a watercolor handline fishing game for the browser. Switch tides at port to catch 72 species across four fishing grounds. Choose a fish in the field guide to start a trip. Tap when the ring closes. After the guided first catch, land two of three actions on regular trips — hook, pull on the turn, and net. The game UI is in Chinese. [Play online](https://rickvai.github.io/bitsoul-chaosheng/) or download the standalone HTML. Build and test with `npm run check` using Node.js 20+.
 
 ## 许可
 

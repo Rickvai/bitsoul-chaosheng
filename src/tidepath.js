@@ -53,7 +53,7 @@ function chaseLure(a,dt){
 // lure changes the pursuit path; it never scales or swaps a fish at contact.
 function chaserPose(p,a,big){
  const t=a?.chase||0,u=p.phase+t,d=big?-p.dir:p.dir,id=p.id;
- const k=pursuitFamily[id],s=pursuitStyles[k];
+ const k=pursuitFamily[id]??catalog[id][2],s=pursuitStyles[k];
  const cadence=s[0]*(big?.91:1.16)/(1+.008*sqrt(catalog[id][1]));
  const phase=id*1.13+(big?2.08:0),r=sin(u*1.24+phase);
  const arrive=pairEase(u/(big?1.26:1.02)),cruise=pairEase((t-.12)/(big?1.59:1.43));

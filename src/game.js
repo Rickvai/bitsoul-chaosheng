@@ -224,8 +224,12 @@ function shade(x,y,w,h,a=.87){C.save();C.translate(x,y);C.scale(w,h);let c=C.cre
 function seal(x,y,s){C.save();C.translate(x,y);C.rotate(-.044);rect(-17,-17,34,34,'#a23221');C.strokeStyle='#dfad80';C.lineWidth=1;C.strokeRect(-14,-14,28,28);tx(s,0,1,22,'#ffe1bb',kai);C.restore()}
 
 
-let atlas,extraAtlas,glove,trench,moonArt,fogArt,oceanArt,swimmer;
+let atlas,extraAtlas,floodAtlas,glove,trench,moonArt,fogArt,oceanArt,swimmer;
 function cell(i){
+ if(i>=36){
+  const n=i-36
+  return [floodAtlas,n%6*336,Math.floor(n/6)*184,336,184]
+ }
  let image=i<12?atlas:extraAtlas,j=i<12?i:i-12,cols=i<12?3:4,r=Math.floor(j/cols),c=j%cols;
  let X=i<12?[0,598,1182,1774]:[0,314,625,939,1254],Y=i<12?[0,203,436,666,887]:[0,215,413,634,844,1026,1254];
  let x=X[c],y=Y[r],w=X[c+1]-x,h=Y[r+1]-y,ref=i<12?1774:1254;
@@ -298,6 +302,7 @@ function makeFish(restored){
   [850,928,783,916,10],[1170,934,1123,922,8],[220,1141,157,1135,10],
   [536,1137,470,1131,10],[852,1141,796,1134,9],[1154,1142,1102,1141,14]
  ];
+ for(const {row,fin} of floodPlates){anatomy.push(row);pectoral.push(fin)}
  const canvas=restored||document.createElement("canvas");
  if(!restored){
   // Start with the exact underwater target. Resizing the 960px journal
@@ -675,7 +680,8 @@ void main(){
  let buf=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,buf);g.bufferData(g.ARRAY_BUFFER,new Float32Array(pts),g.STATIC_DRAW);
  let v=g.getAttribLocation(pr,'pt');g.vertexAttribPointer(v,3,g.FLOAT,false,0,0);g.enableVertexAttribArray(v);
  g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),g.STATIC_DRAW);
- let tex=[atlas,extraAtlas].map(im=>{let q=g.createTexture();g.bindTexture(g.TEXTURE_2D,q);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,im);for(let k of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);return q});
+ const upload=im=>{let q=g.createTexture();g.bindTexture(g.TEXTURE_2D,q);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,im);for(let k of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);return q};
+ const tex=[upload(atlas),upload(extraAtlas)];
  let u=['pose','region','light','morph','axis','girth','coat','iris','raster','blade','keels','turnArc'].map(x=>g.getUniformLocation(pr,x));g.enable(g.DEPTH_TEST);
  // This WebGL context belongs to the fish pass. A new program after
  // context restoration starts with an empty cache and binds its own atlas.
@@ -700,7 +706,8 @@ void main(){
   if(plate!==id||resize){
    const [src,l,b,cw,ch]=cells[id],row=anatomy[id],fin=pectoral[id],ky=b+.5*ch;
    iw=src.width;ih=src.height;W0=cw;H0=ch;scales=row[12];
-   const sheet=+(id>=12);
+   const sheet=id>=36?2:+(id>=12);
+   if(sheet===2&&!tex[2])tex[2]=upload(floodAtlas);
    if(boundAtlas!==sheet){
     g.bindTexture(g.TEXTURE_2D,tex[sheet]);boundAtlas=sheet
    }
@@ -750,7 +757,7 @@ let site=0,flavor=0,weight=1,tab=0,play='title',back='title',age=0,deep=0,held=f
 let trophy=null;
 let transfer=0,fromSide=-1,side=-1,pump=0,jig=0,waiting=0,faint=0,biteLength=1.68,mass=.3,points=0,grade=false,combo=0,bag=0,total=0,paused=false,journal=false,shown=-1,lastPulse=0;
 const masses=[35,75,130],slots=['壹','贰','叁','肆'],port=()=>ports[site],spot=()=>port().fish[3*level+flavor];
-function read(){try{let b=JSON.parse(localStorage.getItem('chaosheng.shelf2')||'{}');for(let i=0;i<36;i++){let v=b[i];if(v&&Number.isFinite(v.max)&&v.max>0&&Number.isSafeInteger(v.count)&&v.count>=1)historyBook[i]=v}}catch{}}
+function read(){try{let b=JSON.parse(localStorage.getItem('chaosheng.shelf2')||'{}');for(let i=0;i<catalog.length;i++){let v=b[i];if(v&&Number.isFinite(v.max)&&v.max>0&&Number.isSafeInteger(v.count)&&v.count>=1)historyBook[i]=v}}catch{}}
 function write(){try{localStorage.setItem('chaosheng.shelf2',JSON.stringify(historyBook));return true}catch{return false}}
 const known=()=>Object.keys(historyBook).length;
 function unlock(){
@@ -807,7 +814,7 @@ const routes=[
 ];
 let mission=false,marks=[0,0,0,0],stageNo=0,jigged=false,report='',pageMap=false;
 function readRoute(){
- try{const v=JSON.parse(localStorage.getItem('chaosheng.routes1'));if(Array.isArray(v)&&v.length===4&&v.every(m=>Number.isInteger(m)&&m>=0&&m<=3))marks=v}catch{}
+ try{const v=JSON.parse(localStorage.getItem(tideKey('chaosheng.routes1')));if(Array.isArray(v)&&v.length===4&&v.every(m=>Number.isInteger(m)&&m>=0&&m<=3))marks=v}catch{}
 }
 function target(){return routes[site][1][stageNo]}
 function need(){return routes[site][2][stageNo]}
@@ -822,7 +829,7 @@ function scoreTrial(){
  if(!ok){report='再试一次  ·  '+catalog[port().fish[target()]][0]+'  /  '+need();return}
  const idx=++stageNo;
  marks[site]=max(marks[site],idx);
- try{localStorage.setItem('chaosheng.routes1',JSON.stringify(marks))}catch{}
+ try{localStorage.setItem(tideKey('chaosheng.routes1'),JSON.stringify(marks))}catch{}
  points+=idx*100;
  if(idx===3){report='三潮印已集齐  ·  '+routes[site][0]+' 完成';mission=false}
  else report='得第'+slots[idx-1]+'枚潮印  ·  下一尾  '+catalog[port().fish[target()]][0]
@@ -1383,7 +1390,7 @@ function landed(){
   const n=localCatch(),goal=nextGoal(site,true);
   const lets=duel.releases||0;
   const bonus=(lesson.giant?min(1,lets):lets)*50+(duel.turns?80:0);points+=bonus;
-  report=(bonus?'含顺势放线 +'+bonus+'   ·   ':'')+(n===9?port().n+'已集齐':port().n+'   '+n+' / 9')+'    ·    '+(known()===36?'海鱼谱已集齐':'下一尾   '+(goal.site!==site?ports[goal.site].n+' · ':'')+goal.name)
+  report=(bonus?'含顺势放线 +'+bonus+'   ·   ':'')+(n===9?port().n+'已集齐':port().n+'   '+n+' / 9')+'    ·    '+(known()===catalog.length?'海鱼谱已集齐':'下一尾   '+(goal.site!==site?ports[goal.site].n+' · ':'')+goal.name)
   if(lesson.giant&&selected===lesson.id){stampCatch(rec,bonus);if(lesson.schoolRun)markVisit(rec)}
   else if(lesson.reef)report=sightWin(rec);
   else if(!lesson.giant){noteRush(rec,fin);soundLanding(rec);report=folioWin(bonus,riding(lesson)?afterCatchGoal():goal)}
@@ -2529,6 +2536,7 @@ function underwater(visitor=null,split=false){
 
 const mouthPoints=[];
 function snout(id){
+ if(id>=36)return floodPlates[id-36].lip
  // Original 300px alpha centroids in catalog order. Regenerate on
  // atlas or crop changes. First contact must never read back a GPU canvas.
  if(!mouthPoints.length)mouthPoints.push(
@@ -3961,10 +3969,14 @@ function title(){
  for(let i=0;i<4;i++)tx('手线海钓'[i],765,150+i*29,24,mark);
  if(!inShallows())rect(0,457,W,353,grad(0,457,0,810,'#04162200','#071d26c9'));
  if(challenges){trialMenu();return}
+ tideSwitch()
  if(inShallows()){
   tideWash(1234,-18,623,216,.68);
   tx('钓法',986,54,23);button(986,54,118,94,()=>paused=true);
   tx('静听潮声',1155,54,23);button(1155,54,187,94,()=>wingTour(false));
+  shade(1220,226,231,81,.67)
+  tx('海鱼谱  '+known()+' / 72',1220,222,32,ivory,brush)
+  button(1220,222,312,112,toggleBook)
   controlChoice();firstHarbor();return
  }
  if(openWharf&&localCatch()<3){
@@ -3998,7 +4010,7 @@ function title(){
  tx('钓法',986,54,23);button(986,54,118,94,()=>paused=true);
  portAction(183,628,'近岸手钓','line',()=>{castHint=null;ready()});
  action('轻 松 出 海',720,694,254,beginLesson,true);
- portAction(183,730,'海鱼谱  '+known()+'/36','fish',toggleBook);
+ portAction(183,730,'海鱼谱  '+known()+'/72','fish',toggleBook);
  if(localCatch())tx('随鱼入海   ·   '+localCatch()+' 种',197,766,22,ivory);
  portAction(1260,730,'海上挑战   ›',site===3?'wind':'tern',()=>challenges=true);
  const g=nextGoal();
@@ -4127,16 +4139,29 @@ function help(){
 }
 function book(){
  rect(0,0,W,H,grad(0,0,0,H,'#faf3de','#f3e6c9','#eddfbe'));
- tx('海 鱼 谱',157,67,43,ink,brush);seal(282,68,'藏');tx(known()+'  /  36',375,69,24,ink);
+ rect(0,0,W,118,grad(0,0,W,62,'#0b323b','#215259','#12353b'))
+ C.save();C.globalAlpha=.12
+ for(let j=0;j<8;j++){
+  C.beginPath();C.moveTo(0,99+j*6)
+  C.bezierCurveTo(473,128-j*5,927,52+j*16,W,89+j*6)
+  C.lineWidth=1.5;C.strokeStyle='#8fe8dc';C.stroke()
+ }
+ C.restore()
+ tx('海 鱼 谱',165,64,44,ivory,brush);seal(282,66,'藏');tx(known()+'  /  72',375,67,26,gold);
  let p=ports[tab];
- ports.forEach((p,i)=>{let x=575+i*166;button(x,66,159,89,()=>{tab=i;shown=-1});tx(p.n,x,68,28,i===tab?'#a03e26':ink);if(tab===i)line(x-47,94,x+47,94,'#ab4b2a',2)});
- tx('返回  ×',1322,64,26,ink);button(1320,60,194,105,toggleBook);
+ ports.forEach((p,i)=>{let x=524+i*149;button(x,66,144,89,()=>{tab=i;shown=-1});tx(p.n,x,68,28,i===tab?gold:ivory);if(tab===i)line(x-47,94,x+47,94,gold,3)});
+ tideSwitch()
+ tx('返回  ×',1322,64,26,ivory);button(1320,60,194,105,toggleBook);
  line(75,122,1365,122,'#83542e60');
  if(shown>=0){let id=p.fish[shown],s=historyBook[id];fishArt(id,693,381,808,t*2.1,.19*sin(t),.096*sin(t*2));if(chumRecord(id)&&!crossing&&!mission)chumBook(id);else tx(catalog[id][0],720,590,48,ink,brush);
  tx(p.n+'   ·   '+layers[Math.floor(shown/3)]+'   ·   '+baits[shown%3]+'   /   '+moveNames[catalog[id][2]],720,652,28,ink);
  tx(s?'纪录 '+s.max.toFixed(2)+' kg    共 '+s.count+' 尾'+(s.guided?'    ·    侧引 '+s.guided+' 次':'')+(s.clean?'    ·    天成 '+s.clean+' 次':'')+(s.track?'    ·    追获 '+s.track+' 次':'')+(longMark(s)?'    ·    长收 '+round(100*longMark(s))+' 厘米':''):'尚未钓获',720,701,23,'#99442b');
  const alt=(shown%3+(p.flow>0?1:2))%3;
- tx(s?.mark?'已得夺饵印':'夺饵印   ·   近钓用'+baits[alt]+'，同层试饵时轻提',720,752,22,'#99442b');
+ tx('近岸手钓  ›    '+(s?.mark?'已得夺饵印':'用'+baits[alt]+'试饵时轻提，追夺饵印'),720,752,22,'#99442b')
+ button(720,752,538,78,()=>{
+  leaveBoat();mission=false;trophy=null;site=tab;flavor=shown%3;castHint=id;journal=false;ready()
+  note('目标  '+catalog[id][0]+'   ·   '+layers[Math.floor(shown/3)])
+ })
  ternCard(id);
  wakeCard(id);flourishCard(id);
  whaleNote(id);silverCard(id);
@@ -4158,11 +4183,16 @@ function book(){
   line(1098,646,1283,646,'#943d2770',1.5);
   button(1190,621,276,90,()=>{leaveBoat();mission=false;site=tab;flavor=alt;trophy=shown;castHint=null;journal=false;ready()})
  }
- action('前往此海域',1190,730,250,()=>{leaveBoat();mission=false;trophy=null;site=tab;flavor=shown%3;castHint=id;journal=false;ready();note('目标  '+catalog[id][0]+'   ·   '+layers[Math.floor(shown/3)])},true);return}
+ action('去 钓 这 尾',1190,730,250,()=>fishFromBook(),true);return}
  for(let j=0;j<9;j++){
  let id=p.fish[j],s=historyBook[id],x=272+(j%3)*448,y=215+Math.floor(j/3)*192;
  button(x,y+12,419,183,()=>shown=j);
- printFish(id,x,y-18,273,120);tx(catalog[id][0],x,y+61,27,ink,brush);if(s)seal(x+157,y+39,s.mark?'夺':'获');if(hasFlourish(s))flourishSeal(x-154,y+39,42,false);else if(s?.clean)seal(x-154,y+39,'成');if(s?.track)seal(x-154,y-46,'逐');if(impression(id))seal(x+157,y-46,'魁');if(longMark(s))seal(x+157,y-4,'引');
+ if(id>=36){
+  const [a,b,d,e]=floodPlates[id-36].bounds
+  const zoom=min(274/(d-a+1),120/(e-b+1))
+  C.drawImage(...cell(id),x-(a+d)*zoom*.5,y-18-(b+e)*zoom*.5,336*zoom,184*zoom)
+ }else printFish(id,x,y-18,273,120)
+ tx(catalog[id][0],x,y+61,27,ink,brush);if(s)seal(x+157,y+39,s.mark?'夺':'获');if(hasFlourish(s))flourishSeal(x-154,y+39,42,false);else if(s?.clean)seal(x-154,y+39,'成');if(s?.track)seal(x-154,y-46,'逐');if(impression(id))seal(x+157,y-46,'魁');if(longMark(s))seal(x+157,y-4,'引');
  if(ternMark(id))seal(x-154,y-4,'鸥');
  if(wakeRecord(id))seal(x+107,y+39,'浪');
  if(whaleMark(id))seal(x+106,y-4,s.twin===1?'双':'鲸');
@@ -4171,7 +4201,7 @@ function book(){
  tx(layers[Math.floor(j/3)]+'  ·  '+baits[j%3],x,y+92,18,'#755747')
  }
  if(localCatch(tab)&&!mission&&!crossing)bayJournal(tab);
- else tx('点鱼查看钓法    ·    夺饵印   '+Object.values(historyBook).filter(s=>s.mark).length+' / 36    ·    天成印   '+Object.values(historyBook).filter(s=>s.clean).length+' / 36    ·    长收印   '+longCount()+' / 36',720,774,21,ink)
+ else tx('点鱼查看钓法    ·    夺饵印   '+Object.values(historyBook).filter(s=>s.mark).length+' / 72    ·    天成印   '+Object.values(historyBook).filter(s=>s.clean).length+' / 72    ·    长收印   '+longCount()+' / 72',720,774,21,ink)
 }
 function depthRuler(){
  let p=port(),x=94,Y=202,L=301,z=rope.depth/p.bed;
@@ -4307,7 +4337,7 @@ function overlay(){
  if(duel.drawn){
   action('赏长收鱼拓   ›',1228,535,285,()=>openPrint(selected));
   const mark=longCount();
-  tx('长收印   '+mark+' / 36',1228,577,22,gold)
+  tx('长收印   '+mark+' / 72',1228,577,22,gold)
  }
  action(lesson?.branch?.race?'再 赛 一 场':lesson?.branch?.giant?'追 下 一 尾':lesson?lessonLabel():duel.tracked?'放 流 再 追':crossing?(selected===boat.spot.id?(crossing.state==='done'?'放 流 归 航':'放 流 续 航'):'放 流 再 钓'):mission?'放 流 赴 试':'放 流 续 钓',720,689,lesson&&!lesson.giant?302:251,()=>act(1),true);if(!crossing){action('回港换海域',252,692,235,reset);if(lesson)printChoice();else action('翻阅鱼谱',1185,692,230,toggleBook)}
  const log=crossing;
@@ -4350,11 +4380,11 @@ V.addEventListener("pointerdown",e=>{
  if(b){
   if(b.used)return;
   const leaving=play==='title'&&!journal&&!bay&&!rubbing&&!challenges&&!paused;
-  const easy=leaving&&easyLaunch()&&e.isPrimary&&e.button===0;
+  const easy=(leaving&&easyLaunch()||journal&&shown>=0&&!chosenControl)&&e.isPrimary&&e.button===0;
   b.used=true;b.fn();
-  if((leaving&&play==='sail')||((lesson?.escortBird||lesson?.sculling)&&play==='sail'&&age===0)||(lesson?.schoolRun&&play==='drop'&&age===0)||
+  if((play==='sail'&&age===0&&lesson?.directPick)||(leaving&&play==='sail')||((lesson?.escortBird||lesson?.sculling)&&play==='sail'&&age===0)||(lesson?.schoolRun&&play==='drop'&&age===0)||
      (play==='release'&&age===0&&riding(lesson)))earlyGrip(e.pointerId,x,y);
-  if(easy&&play==='sail'&&riding(lesson)&&lesson?.waitGrip)lesson.waitGrip.easy={x,y};
+  if(easy&&play==='sail'&&riding(lesson)&&lesson?.waitGrip&&(leaving||lesson.directPick))lesson.waitGrip.easy={x,y};
   return
  }
  if(bay){bayPoint(e.pointerId,x,y,true);return}
@@ -4426,6 +4456,8 @@ window.addEventListener('keydown',e=>{
  }
  if(bay){bayKey(k);return}
  if((k==='Escape'||k==='KeyU'||k==='KeyH')&&performance.now()<bayExitAt)return;
+ if(k==='Enter'&&journal&&shown>=0&&!rubbing&&!folio&&!bay&&!paused){fishFromBook(k);return}
+ if(k==='KeyQ'&&canChangeTide()){changeTide();return}
  if(k==='KeyC'&&play==='title'&&!cove&&!vista&&!paused&&!journal&&!chart&&!rubbing&&!folio&&!pageMap&&!challenges){lastControl='keys';switchControl(!tapMode);return}
  if(k==='KeyU'&&(!journal||shown<0)&&!cove&&!paused&&!folio&&!rubbing&&!challenges&&!vista&&!chart&&!pageMap&&!mission&&!crossing&&(journal||play==='title'||play==='won'&&age>=.52)){
   openBay(journal?tab:site);return
@@ -5284,7 +5316,7 @@ function frame(now){
 function fetchArt(url){let i=new Image;i.src=url;return i.decode().then(()=>i)}
 async function init(){
  if(document.fonts)await Promise.allSettled([document.fonts.load('30px TideKai','掌舵出海'),document.fonts.load('114px TideInk','潮生')]);
- read();readRoute();recallSea();[atlas,extraAtlas,glove,trench,moonArt,fogArt,oceanArt]=await Promise.all([fetchArt('media/marine.png'),fetchArt('media/ocean.png'),fetchArt('media/hand.png'),fetchArt('media/lagoon.png'),fetchArt('media/night.png'),fetchArt('media/fog.png'),fetchArt('media/amber.png'),bg.decode()]);
+ read();restoreTide();readRoute();recallSea();[atlas,extraAtlas,floodAtlas,glove,trench,moonArt,fogArt,oceanArt]=await Promise.all([fetchArt('media/marine.png'),fetchArt('media/ocean.png'),fetchArt('media/flood.png'),fetchArt('media/hand.png'),fetchArt('media/lagoon.png'),fetchArt('media/night.png'),fetchArt('media/fog.png'),fetchArt('media/amber.png'),bg.decode()]);
  S.addEventListener('webglcontextlost',e=>{
   e.preventDefault();glow=null;S.hidden=true;suspend()
  });

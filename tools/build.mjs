@@ -10,7 +10,7 @@ if (host && pages) throw Error('Pages uses the standalone build')
 
 // These scripts share the game scope. The model goes first and game.js starts the loop.
 const modules = [
-  'voyage', 'swell', 'flank', 'resonance', 'landing', 'shoals',
+  'plates', 'tides', 'voyage', 'swell', 'flank', 'resonance', 'landing', 'shoals',
   'hunt', 'guide', 'cove', 'garden', 'whale', 'scroll',
   'turtle', 'manta', 'home', 'wings', 'duet', 'prints',
   'shoal-dance', 'tidepath', 'strike', 'skimmer', 'scull', 'hand-bank',

@@ -2,12 +2,12 @@
 const wakeKey='chaosheng.voyage1';
 let crossing=null,chart=false,course=0,autopilot=null,castHint=null,seaBook={turn:0,best:0,medals:0,log:null},saving=true;
 function rememberSea(){
- try{localStorage.setItem(wakeKey,JSON.stringify(seaBook));saving=true}
+ try{localStorage.setItem(tideKey(wakeKey),JSON.stringify(seaBook));saving=true}
  catch{saving=false}
 }
 function recallSea(){
  let v;
- try{v=JSON.parse(localStorage.getItem(wakeKey))}
+ try{v=JSON.parse(localStorage.getItem(tideKey(wakeKey)))}
  catch{return}
  const nat=(x,n)=>Number.isInteger(x)&&x>=0&&x<=n;
  // Even at the fastest legal pull rhythm a complete three-leg haul stays under 12k.
@@ -28,7 +28,7 @@ function recallSea(){
  let sum=0;
  for(let i=0;i<n;i++){
   const r=a.fish[i];
-  if(!r||r.port!==trip.port||!nat(r.id,35)||!nat(r.seal,1)||!nat(r.sum,4000)||!Number.isFinite(r.kg))return;
+  if(!r||r.port!==trip.port||!nat(r.id,catalog.length-1)||!nat(r.seal,1)||!nat(r.sum,4000)||!Number.isFinite(r.kg))return;
   const p=passageOptions(trip,tide)[r.seal];
   // Before the deeper final lane was introduced, bait 1 could award a midwater
   // fish instead. Only an already settled record can contain that third fish.
