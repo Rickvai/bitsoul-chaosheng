@@ -1,4 +1,5 @@
 import {imprint} from './ink.js'
+import {eyeShape,liveLight} from './optics.js'
 import * as T from 'three'
 export const uniforms={rub:{value:0},eyeMark:{value:0},force:{value:.55},isBonito:{value:0},bodyHeight:{value:112},metallic:{value:.34}}
 export function lighting(scene,renderer){
@@ -34,6 +35,9 @@ export function shade(m,id){
  m.customProgramCacheKey=()=>String(id)
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,uniforms)
+  const eye=eyeShape(m)
+  if(eye)s.uniforms.eyeShape={value:eye}
+  s.fragmentShader='uniform vec4 eyeShape;\n'+s.fragmentShader
   s.vertexShader='varying vec3 rawPosition;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrawPosition=position;')
   s.fragmentShader='uniform mat3 normalMatrix; uniform float rub,eyeMark,force,isBonito,bodyHeight,metallic; varying vec3 rawPosition;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
     #include <normal_fragment_maps>
@@ -92,6 +96,7 @@ export function shade(m,id){
     if(layer==7.) outgoingLight*=.39;
     if(layer==8.) outgoingLight=vec3(.94,1.,1.);
     ${imprint}
+    ${liveLight(id)}
     #include <opaque_fragment>
   `)
  }

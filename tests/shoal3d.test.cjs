@@ -16,6 +16,28 @@ function library(){
  new Function('module','exports','require','document','Image',out.outputFiles[0].text)(mod,mod.exports,require,dom,MockImage)
  return mod.exports
 }
+test('missing WebGL2 leaves the handline fallback available',()=>{
+ const {createStudio}=library()
+ assert.equal(createStudio({getContext:()=>null}),null)
+})
+test('live optics keep the print path independent and handle dorsal eyes',()=>{
+ const result=buildSync({entryPoints:['src/shoal3d/optics.js'],platform:'node',format:'cjs',bundle:true,write:false})
+ const mod={exports:{}}
+ new Function('module',result.outputFiles[0].text)(mod)
+ const {liveLight,bindEyeShape,eyeShape}=mod.exports
+ const box={min:{x:20,y:40},max:{x:24,y:50}}
+ for(const layer of [6,7]){
+  const lateral={userData:{layer}},dorsal={userData:{layer}}
+  bindEyeShape(lateral,box,28)
+  for(const id of [8,70]){
+   bindEyeShape(dorsal,box,id)
+   assert.deepEqual([...eyeShape(dorsal)],[0,0,0,0])
+  }
+  assert.deepEqual([...eyeShape(lateral)],[22,45,.5,Math.fround(.2)])
+ }
+ for(const layer of [0,1,6,7,8])assert.match(liveLight(layer),/^if\(rub<\.00001\)/)
+ for(const layer of [2,3,4,5,9])assert.equal(liveLight(layer),'')
+})
 test('72 independently shaped, skinned and animated handline species',()=>{
  const {fishModel,pools}=library()
  assert.deepEqual(pools.flat().sort((a,b)=>a-b),Array.from({length:72},(_,i)=>i))

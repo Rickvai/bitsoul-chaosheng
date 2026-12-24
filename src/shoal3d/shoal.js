@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {lighting,shade,uniforms} from './light.js'
+import {bindEyeShape} from './optics.js'
 import {makeFish as bonito} from './skipjack.js'
 import {makeFish as pelagic} from './pelagic.js'
 import {makeFish as reef} from './reef.js'
@@ -68,6 +69,7 @@ export function createStudio(canvas,options={}){
    if(!node.isMesh)return
    const g=node.geometry
    if(!g.boundingBox)g.computeBoundingBox()
+   bindEyeShape(node.material,g.boundingBox,id)
    bounds.union(g.boundingBox.clone().applyMatrix4(node.matrixWorld))
    triangles+=(g.index?.count||g.attributes.position.count)/3;draws++
    node.frustumCulled=false
