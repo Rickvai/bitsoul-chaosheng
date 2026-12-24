@@ -6,6 +6,12 @@ The game code, project artwork (including AI-assisted illustrations), screenshot
 the bundled soundtrack are distributed under the MIT License. See LICENSE for terms.
 This release contains the game and its own assets. The BitSoul portal is a separate project.
 
+## 3D fish
+
+The 72 fish are original procedural meshes and textures. Sizes, anatomical landmarks and motion are approximations for the game. The handline and gallery builds include Three.js 0.186.1 under the MIT License. The complete Three.js license is embedded in each build.
+
+References used for morphology and the paper transfer workflow include [Fishes of Australia](https://fishesofaustralia.net.au/home/species/724), the [FAO identification guide](https://www.fao.org/4/e9163e/e9163e4c.pdf) and [Dwight Hwang's process](https://www.dwighthwang.com/process). No reference photos or prints are included in the 3D models.
+
 ## Font subsets
 
 The two embedded fonts are distributed separately under the SIL Open Font License 1.1.

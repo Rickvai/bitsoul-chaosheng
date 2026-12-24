@@ -424,6 +424,10 @@ function canDraw(f){
 function catchGrip(pointer,x,y){
  const f=duel;
  if(f&&lesson?.input===pointer)lesson.handAt={x,y};
+ // Returning to a running fish gives this finger a fresh origin. It still
+ // has to make a valid lift before the turn closes.
+ if(f&&lesson?.input===pointer&&typeof pointer==='number'&&onReturn(f))
+  f.returnHold={id:pointer,x,y}
  if(f&&play==='fight')scullStart(f,pointer,x,y);
  if(lesson?.input!==pointer||!canDraw(f)||f.drawn)return;
  f.anchor={pointer,x,y,base:f.drawMeters||0,peak:0}

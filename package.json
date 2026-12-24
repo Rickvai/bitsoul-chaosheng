@@ -10,9 +10,16 @@
   },
   "scripts": {
     "build": "node tools/build.mjs",
+    "build:handline": "node tools/build.mjs --handline",
+    "test:handline": "npm run build:handline && node --test tests/handforce.test.cjs tests/handline.test.cjs tests/seafate.test.cjs tests/catch-life.test.cjs tests/shoal3d.test.cjs",
     "build:bitsoul": "node tools/build.mjs --bitsoul",
-    "pages": "node tools/build.mjs --pages",
+    "pages": "node tools/build.mjs --pages && node tools/build.mjs --handline --pages && node tools/build.mjs --handline --showroom --pages",
     "test": "node tools/test.mjs",
-    "check": "npm run build && npm test"
+    "check": "npm run build && npm test && npm run test:handline",
+    "build:shoal": "node tools/build.mjs --handline --showroom"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "three": "0.186.1"
   }
 }

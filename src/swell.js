@@ -122,6 +122,7 @@ function ocean(){
  if(!G){S.hidden=true;return}
  const P=G.createProgram();
  function stage(type,code){
+  if(lineTrip)code='#define YELLOWFIN_FOAM\n'+code;
   const shader=G.createShader(type); G.shaderSource(shader,code); G.compileShader(shader);
   if(!G.getShaderParameter(shader,G.COMPILE_STATUS))throw Error(G.getShaderInfoLog(shader));
   G.attachShader(P,shader);
@@ -133,6 +134,17 @@ function ocean(){
  uniform vec3 sun;
  varying vec2 v,p;
  varying vec4 wave,ribbon;
+ #ifdef YELLOWFIN_FOAM
+ varying float surfaceFilm;
+ // Advect back through the analytic waves before projecting onto the
+ // moving hull. Four lagged samples at the vertices, no history buffer.
+ float collapsed(vec4 h,vec4 ds,vec4 lag,vec4 kx,vec4 kz,vec4 Q){
+   vec4 c=(h*cos(lag)+ds*sin(lag))*Q;
+   float xz=dot(c,kx*kz);
+   float J=(1.-dot(c,kx*kx))*(1.-dot(c,kz*kz))-xz*xz;
+   return max(0.,.80-J);
+ }
+ #endif
  // Equal intervals measured along the actual course, not in frames.
  // Use a C1 cubic through the four recent samples, with linear endpoint tangents.
  float sampleWake(vec4 knots,float along){
@@ -150,6 +162,9 @@ function ocean(){
    float y=0.,screenX=a.x;
    p=vec2(0.);
    wave=vec4(0.);
+   #ifdef YELLOWFIN_FOAM
+   surfaceFilm=0.;
+   #endif
    ribbon=vec4(1.,0.,0.,0.);
    if(along>=0.){
      float rise=.012+along*(.338+.462*along);
@@ -175,6 +190,18 @@ function ocean(){
      vec4 c=height*Q;
      float jxx=1.-dot(c,kx*kx),jzz=1.-dot(c,kz*kz),jxz=-dot(c,kx*kz);
      float J=jxx*jzz-jxz*jxz;
+     #ifdef YELLOWFIN_FOAM
+     if(rise>.094){
+       // The anchored trip is in the .62 m/s easterly current. Each
+       // .18 s step retains sqrt(1/2) for a .36 s half-life.
+       vec4 lag=(rate-.62*kx)*.18;
+       float past=.7071*collapsed(height,ds,lag,kx,kz,Q)
+                 +.5*collapsed(height,ds,2.*lag,kx,kz,Q)
+                 +.35355*collapsed(height,ds,3.*lag,kx,kz,Q)
+                 +.25*collapsed(height,ds,4.*lag,kx,kz,Q);
+       surfaceFilm=min(.85,3.06*(past+.5*max(0.,.80-J)));
+     }
+     #endif
      vec2 grad=vec2(dot(ds,kx),dot(ds,kz));
      vec2 normal=mat2(jzz,-jxz,-jxz,jxx)*grad/max(.48,J);
      wave=vec4(normal,swell,1.-J);
@@ -227,6 +254,9 @@ function ocean(){
  stage(G.FRAGMENT_SHADER,(slopes?'#extension GL_OES_standard_derivatives : enable\n#define TIDE_AREA_FILTER\n':'')+`precision highp float;
  varying vec2 v,p;
  varying vec4 wave,ribbon;
+ #ifdef YELLOWFIN_FOAM
+ varying float surfaceFilm;
+ #endif
  uniform sampler2D ink,shortWaves,skyPalette;
  uniform vec4 cam,sail,times;
  uniform vec3 sun,disturbance,wake;
@@ -272,7 +302,12 @@ function ocean(){
    float coast=(1.-smoothstep(.16,.46,uv.x))*(1.-smoothstep(.03,.13,r));
    uv.x+=coast*(1.-times.z)*(.0046*clamp(sail.x/11.,-1.,1.)+.006*clamp(sail.y/36.,0.,1.));
    vec2 q=(v-.5)*vec2(.83,1.24);
-   float vignette=1.-.48*dot(q,q);
+   #ifdef YELLOWFIN_FOAM
+   float lagoon=times.z;
+   #else
+   const float lagoon=0.;
+   #endif
+   float vignette=1.-(.48-.25*lagoon)*dot(q,q);
    if(r<=-.006){
      gl_FragColor=vec4(texture2D(ink,uv).rgb*vignette,1.);
      return;
@@ -287,6 +322,9 @@ function ocean(){
    float cliff=1.-smoothstep(.235,.279,x);
    float sailBand=1.-smoothstep(.024,.046,abs(x-.862));
    float contact=day*(.028*head+.007*cliff+.0038*sailBand)+.0026*times.y;
+   float canoe=1.-smoothstep(.013,.021,abs(x-.709));
+   float spit=smoothstep(.826,.947,x);
+   contact+=lagoon*(.0085*canoe+.011*spit);
    float fall=r-contact;
    vec3 painted=vec3(0.);
    vec4 crossSea=vec4(0.);
@@ -313,7 +351,7 @@ function ocean(){
    }
    vec3 color=painted;
    if(seaY>.012){
-     float reach=smoothstep(.012,.162,seaY);
+     float reach=smoothstep(.012+.027*lagoon,.162,seaY);
      float inside=smoothstep(.071,.341,r);
      // The projected length of one pixel in world space grows quickly at
      // grazing angles, and further still on a face tilted away from us.
@@ -442,6 +480,21 @@ function ocean(){
      float plane=smoothstep(-.029,.119,face);
      vec3 water=mix(trough,facet,clamp(slope+.214*plane,.018,.99));
      water*=mix(vec3(.594,.631,.758),vec3(1.),smoothstep(-.172,.123,wave.z+.226*n.y+.208*wave.w));
+     if(lagoon>.5){
+       // Skylight returned by sand shoals alternates with deeper blue water.
+       // Refract the broad patches by the surface slope in world space.
+       vec2 bed=p+.36*n;
+       float bar=sin(.79*bed.x+2.05*bed.y+.68*sin(1.2*bed.x-.47*bed.y));
+       float shelf=smoothstep(.029,.242,seaY)*(.41+.59*smoothstep(-.84,.73,bar));
+       float clear=smoothstep(-.34,.48,face+.33*wave.z);
+       vec3 shallows=mix(vec3(.014,.677,.835),vec3(.273,.95,.827),shelf);
+       water=mix(water,shallows*(.88+.12*clear),.64+.13*shelf);
+       // Long connected ribbons of focused light with a dark rim on the lee.
+       // Both slope and crest compression participate, not screen-space noise.
+       float crease=chop.z+.31*tiny.z+.53*n.y-.26*mid.y;
+       float ribbonLight=smoothstep(.12,.43,crease)*(1.-smoothstep(.22,.48,crease));
+       water+=vec3(.103,.084,.059)*shelf*ribbonLight*clear;
+     }
      water+=times.y*vec3(.038,.160,.139)*(1.-inside);
      float lateral=abs(uv.x-sun.x);
      // Backlit thin crests transmit the green/blue part of the
@@ -518,16 +571,22 @@ function ocean(){
      float arc=closeLod*resolved*clamp(.05+1.93*(chop.z+.39*mid.y+.28*chop.x),0.,1.);
      float gleam=arc*(1.-smoothstep(.075,.368+2.*band,abs(ridge+.052)));
      float pocket=arc*max(0.,1.-2.29*abs(ridge+.493));
-     water*=max(.28,1.-.398*shade-.39*keelShade-.314*pocket);
+     water*=max(.28,1.-(.398-.234*lagoon)*shade-.39*keelShade-(.314-.107*lagoon)*pocket);
      water=mix(water,horizon,min(.975,(lip+.544*gleam)*(.54+.258*peak)+.83*wakeRim));
      float froth=.883*silk+.268*veil;
      float lather=.26*crest+skim*fold+edge+froth*(.77+.48*lace);
+     #ifdef YELLOWFIN_FOAM
+     float film=surfaceFilm*smoothstep(.14,.29,seaY);
+     float seamFoam=film-.128*smoothstep(.15,.31,wave.w);
+     float fray=smoothstep(.095,.369,seamFoam+.346*relief+.114*mid.x+.167*chop.w);
+     foam+=film*(.14+1.11*fray)*(.62+.38*fold)*(.62+.38*smoothstep(-.25,.28,.54*mid.y+.48*chop.x+.43*chop.z));
+     #endif
      water=mix(water,chalk,clamp(foam+lather/(1.+.345*lather),0.,.948));
      // Distinct footprints for the broad reflected sky and the finite
      // sun/moon. Grazing facets trade peak intensity for angular width.
      float under=1.-.58*shortLod-.42*closeLod;
      float ray=uv.x-sun.x+n.x*(.102+.42*r)+.022*rill.x+.036*wave.z+.026*wave.y;
-     float dist=ray/(.016+.139*r+.005*moon+.004*under);
+     float dist=ray/((.016+.139*r+.005*moon+.004*under)*(1.-.49*lagoon));
      float incidence=(n.y+.36*(eye-sun.z)+.109*viewX*n.x+.068*crossSea.y*(1.-shortLod))/(.055+.034*under+.014*speed+band);
      float d2=dist*dist;
      float pathLight=1./(1.+d2);
@@ -540,7 +599,12 @@ function ocean(){
      float light=pathLight*(.067+.343*halo+.183*silver*lace)+disk*disk*(1.39-.51*under)*lit;
      light+=pathLight*(.42*lip+.246*silk+.24*gleam+.202*fold*exposed);
      light+=.109*(1.-resolved)*pathLight*(.35+.65*inside);
-     light+=times.z*(.128*halo+.183*crest+.162*edge)*(.92+.28*mid.y);
+     light+=(times.z-.86*lagoon)*(.128*halo+.183*crest+.162*edge)*(.92+.28*mid.y);
+     if(lagoon>.5){
+       // A high sun has a short, broken footprint, brightest on resolved slopes.
+       light*=.38+.57*exposed;
+       water=mix(water,vec3(.009,.65,.745),.105*inside);
+     }
      water+=solar*light*(1.-water*.65);
      color=mix(painted,water,reach);
    }
@@ -551,9 +615,10 @@ function ocean(){
      float bankWeight=day*cap+mist*(.58*cap+.24*right)+moon*cap;
      float nearSail=day*sailBand;
      float craft=nearSail+moon*(1.-smoothstep(.011,.029,abs(x-.909)))+
-                 setting*(1.-smoothstep(.011,.023,abs(x-.053)));
+                 (setting-lagoon)*(1.-smoothstep(.011,.023,abs(x-.053)))+lagoon*canoe;
+     bankWeight+=lagoon*(.76*(1.-smoothstep(.46,.662,x))+.63*spit);
      float nightLamp=moon*(1.-smoothstep(.005,.019,abs(x-.920)));
-     float tower=setting*smoothstep(.901,.963,x);
+     float tower=(setting-lagoon)*smoothstep(.901,.963,x);
      float depth=smoothstep(.003,.138,fall);
      float far=1.-smoothstep(.062,.183,fall);
      float open=1.-smoothstep(.055,.119,fall);
@@ -581,7 +646,8 @@ function ocean(){
      float sailRed=smoothstep(.067,.27,wet.r-wet.g)*(1.-smoothstep(.42,.72,wet.g))*nearSail;
      float gleam=smoothstep(.025,.22,wet.r-wet.b)*nightLamp*far;
      float gloss=(1.-smoothstep(.016,.105,fall))*(.084+.03*day);
-     float body=mix(.13,.96,pigment)*(1.-setting*smoothstep(.48,.78,wet.r));
+     float body=mix(.13,.96,pigment)*(1.-(setting-lagoon)*smoothstep(.48,.78,wet.r));
+     body+=lagoon*canoe*smoothstep(.61,.94,wet.r)*.81;
      float broken=mix(.83,part,smoothstep(.001,.019,fall));
      float mask=smoothstep(0.,.005,fall)*clamp((solid*body+gloss)*broken+.16*gleam,0.,.81);
      vec3 wash=wet*vec3(.82,.89,.95)+vec3(.013,.019,.022);
@@ -670,7 +736,8 @@ function ocean(){
  const scenes=[
   [[.652,.413,.107],[.007,.141,.188],[.045,.558,.521],[.668,.751,.709],[.975,.649,.272]],
   [[.580,.4544,.115],[.009,.225,.347],[.075,.578,.619],[.667,.881,.882],[.058,.072,.078]],
-  [[.6345,.457,.136],[.007,.037,.164],[.046,.172,.437],[.485,.224,.367],[1.12,.493,.184]],
+  lineTrip ? [[.783,.455,.51],[.011,.454,.684],[.076,.856,.836],[.42,.812,.977],[.982,.987,.933]]
+           : [[.6345,.457,.136],[.007,.037,.164],[.046,.172,.437],[.485,.224,.367],[1.12,.493,.184]],
   [[.646,.464,.162],[.003,.033,.091],[.024,.184,.269],[.187,.291,.432],[.656,.675,.701]]
  ];
  // The original horizon stays at full resolution. The water samples only
@@ -683,7 +750,8 @@ function ocean(){
   return getTexture(card)
  });
  G.uniform1i(G.getUniformLocation(P,'skyPalette'),2);
- let prior=-1,hadWake=false,hadFish=false,hadHoop=false,hadTrail=false,hadPulse=false;
+ const cloudLight=[[.982,.987,.933],[.118,.178,.207],[.658,.728,.774]];
+ let prior=-1,lastSky=-1,hadWake=false,hadFish=false,hadHoop=false,hadTrail=false,hadPulse=false;
  function pulse(location,e,duration,span,magnitude){
    const age=e?t-e.time:-1;
    if(age<=0||age>=duration){G.uniform4f(location,0,0,0,0);return false}
@@ -700,6 +768,11 @@ function ocean(){
    G.bindTexture(G.TEXTURE_2D,skiesBySite[site]);
    G.uniform3fv(u.sun,s[0]);G.uniform3fv(u.trough,s[1]);G.uniform3fv(u.facet,s[2]);
    G.uniform3fv(u.skyLight,s[3]);G.uniform3fv(u.solar,s[4]);
+   lastSky=-1;
+  }
+  if(lineTrip&&site===2&&lineTrip.state.weather!==lastSky){
+   lastSky=lineTrip.state.weather;
+   G.uniform3fv(u.solar,cloudLight[lastSky]);
   }
   const f=play==='fight'?duel:null,b=boat,s=cl(max(b.speed/4.82,b.coast||0));
   const w=swellTrack,showTrip=b.live&&play!=='title'&&b.ports===w.trip;

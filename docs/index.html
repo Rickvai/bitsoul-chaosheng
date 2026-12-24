@@ -28,6 +28,12 @@ The game code, project artwork (including AI-assisted illustrations), screenshot
 the bundled soundtrack are distributed under the MIT License. See LICENSE for terms.
 This release contains the game and its own assets. The BitSoul portal is a separate project.
 
+## 3D fish
+
+The 72 fish are original procedural meshes and textures. Sizes, anatomical landmarks and motion are approximations for the game. The handline and gallery builds include Three.js 0.186.1 under the MIT License. The complete Three.js license is embedded in each build.
+
+References used for morphology and the paper transfer workflow include [Fishes of Australia](https://fishesofaustralia.net.au/home/species/724), the [FAO identification guide](https://www.fao.org/4/e9163e/e9163e4c.pdf) and [Dwight Hwang's process](https://www.dwighthwang.com/process). No reference photos or prints are included in the 3D models.
+
 ## Font subsets
 
 The two embedded fonts are distributed separately under the SIL Open Font License 1.1.
@@ -1039,6 +1045,7 @@ function ocean(){
  if(!G){S.hidden=true;return}
  const P=G.createProgram();
  function stage(type,code){
+  if(lineTrip)code='#define YELLOWFIN_FOAM\n'+code;
   const shader=G.createShader(type); G.shaderSource(shader,code); G.compileShader(shader);
   if(!G.getShaderParameter(shader,G.COMPILE_STATUS))throw Error(G.getShaderInfoLog(shader));
   G.attachShader(P,shader);
@@ -1050,6 +1057,17 @@ function ocean(){
  uniform vec3 sun;
  varying vec2 v,p;
  varying vec4 wave,ribbon;
+ #ifdef YELLOWFIN_FOAM
+ varying float surfaceFilm;
+ // Advect back through the analytic waves before projecting onto the
+ // moving hull. Four lagged samples at the vertices, no history buffer.
+ float collapsed(vec4 h,vec4 ds,vec4 lag,vec4 kx,vec4 kz,vec4 Q){
+   vec4 c=(h*cos(lag)+ds*sin(lag))*Q;
+   float xz=dot(c,kx*kz);
+   float J=(1.-dot(c,kx*kx))*(1.-dot(c,kz*kz))-xz*xz;
+   return max(0.,.80-J);
+ }
+ #endif
  // Equal intervals measured along the actual course, not in frames.
  // Use a C1 cubic through the four recent samples, with linear endpoint tangents.
  float sampleWake(vec4 knots,float along){
@@ -1067,6 +1085,9 @@ function ocean(){
    float y=0.,screenX=a.x;
    p=vec2(0.);
    wave=vec4(0.);
+   #ifdef YELLOWFIN_FOAM
+   surfaceFilm=0.;
+   #endif
    ribbon=vec4(1.,0.,0.,0.);
    if(along>=0.){
      float rise=.012+along*(.338+.462*along);
@@ -1092,6 +1113,18 @@ function ocean(){
      vec4 c=height*Q;
      float jxx=1.-dot(c,kx*kx),jzz=1.-dot(c,kz*kz),jxz=-dot(c,kx*kz);
      float J=jxx*jzz-jxz*jxz;
+     #ifdef YELLOWFIN_FOAM
+     if(rise>.094){
+       // The anchored trip is in the .62 m/s easterly current. Each
+       // .18 s step retains sqrt(1/2) for a .36 s half-life.
+       vec4 lag=(rate-.62*kx)*.18;
+       float past=.7071*collapsed(height,ds,lag,kx,kz,Q)
+                 +.5*collapsed(height,ds,2.*lag,kx,kz,Q)
+                 +.35355*collapsed(height,ds,3.*lag,kx,kz,Q)
+                 +.25*collapsed(height,ds,4.*lag,kx,kz,Q);
+       surfaceFilm=min(.85,3.06*(past+.5*max(0.,.80-J)));
+     }
+     #endif
      vec2 grad=vec2(dot(ds,kx),dot(ds,kz));
      vec2 normal=mat2(jzz,-jxz,-jxz,jxx)*grad/max(.48,J);
      wave=vec4(normal,swell,1.-J);
@@ -1144,6 +1177,9 @@ function ocean(){
  stage(G.FRAGMENT_SHADER,(slopes?'#extension GL_OES_standard_derivatives : enable\n#define TIDE_AREA_FILTER\n':'')+`precision highp float;
  varying vec2 v,p;
  varying vec4 wave,ribbon;
+ #ifdef YELLOWFIN_FOAM
+ varying float surfaceFilm;
+ #endif
  uniform sampler2D ink,shortWaves,skyPalette;
  uniform vec4 cam,sail,times;
  uniform vec3 sun,disturbance,wake;
@@ -1189,7 +1225,12 @@ function ocean(){
    float coast=(1.-smoothstep(.16,.46,uv.x))*(1.-smoothstep(.03,.13,r));
    uv.x+=coast*(1.-times.z)*(.0046*clamp(sail.x/11.,-1.,1.)+.006*clamp(sail.y/36.,0.,1.));
    vec2 q=(v-.5)*vec2(.83,1.24);
-   float vignette=1.-.48*dot(q,q);
+   #ifdef YELLOWFIN_FOAM
+   float lagoon=times.z;
+   #else
+   const float lagoon=0.;
+   #endif
+   float vignette=1.-(.48-.25*lagoon)*dot(q,q);
    if(r<=-.006){
      gl_FragColor=vec4(texture2D(ink,uv).rgb*vignette,1.);
      return;
@@ -1204,6 +1245,9 @@ function ocean(){
    float cliff=1.-smoothstep(.235,.279,x);
    float sailBand=1.-smoothstep(.024,.046,abs(x-.862));
    float contact=day*(.028*head+.007*cliff+.0038*sailBand)+.0026*times.y;
+   float canoe=1.-smoothstep(.013,.021,abs(x-.709));
+   float spit=smoothstep(.826,.947,x);
+   contact+=lagoon*(.0085*canoe+.011*spit);
    float fall=r-contact;
    vec3 painted=vec3(0.);
    vec4 crossSea=vec4(0.);
@@ -1230,7 +1274,7 @@ function ocean(){
    }
    vec3 color=painted;
    if(seaY>.012){
-     float reach=smoothstep(.012,.162,seaY);
+     float reach=smoothstep(.012+.027*lagoon,.162,seaY);
      float inside=smoothstep(.071,.341,r);
      // The projected length of one pixel in world space grows quickly at
      // grazing angles, and further still on a face tilted away from us.
@@ -1359,6 +1403,21 @@ function ocean(){
      float plane=smoothstep(-.029,.119,face);
      vec3 water=mix(trough,facet,clamp(slope+.214*plane,.018,.99));
      water*=mix(vec3(.594,.631,.758),vec3(1.),smoothstep(-.172,.123,wave.z+.226*n.y+.208*wave.w));
+     if(lagoon>.5){
+       // Skylight returned by sand shoals alternates with deeper blue water.
+       // Refract the broad patches by the surface slope in world space.
+       vec2 bed=p+.36*n;
+       float bar=sin(.79*bed.x+2.05*bed.y+.68*sin(1.2*bed.x-.47*bed.y));
+       float shelf=smoothstep(.029,.242,seaY)*(.41+.59*smoothstep(-.84,.73,bar));
+       float clear=smoothstep(-.34,.48,face+.33*wave.z);
+       vec3 shallows=mix(vec3(.014,.677,.835),vec3(.273,.95,.827),shelf);
+       water=mix(water,shallows*(.88+.12*clear),.64+.13*shelf);
+       // Long connected ribbons of focused light with a dark rim on the lee.
+       // Both slope and crest compression participate, not screen-space noise.
+       float crease=chop.z+.31*tiny.z+.53*n.y-.26*mid.y;
+       float ribbonLight=smoothstep(.12,.43,crease)*(1.-smoothstep(.22,.48,crease));
+       water+=vec3(.103,.084,.059)*shelf*ribbonLight*clear;
+     }
      water+=times.y*vec3(.038,.160,.139)*(1.-inside);
      float lateral=abs(uv.x-sun.x);
      // Backlit thin crests transmit the green/blue part of the
@@ -1435,16 +1494,22 @@ function ocean(){
      float arc=closeLod*resolved*clamp(.05+1.93*(chop.z+.39*mid.y+.28*chop.x),0.,1.);
      float gleam=arc*(1.-smoothstep(.075,.368+2.*band,abs(ridge+.052)));
      float pocket=arc*max(0.,1.-2.29*abs(ridge+.493));
-     water*=max(.28,1.-.398*shade-.39*keelShade-.314*pocket);
+     water*=max(.28,1.-(.398-.234*lagoon)*shade-.39*keelShade-(.314-.107*lagoon)*pocket);
      water=mix(water,horizon,min(.975,(lip+.544*gleam)*(.54+.258*peak)+.83*wakeRim));
      float froth=.883*silk+.268*veil;
      float lather=.26*crest+skim*fold+edge+froth*(.77+.48*lace);
+     #ifdef YELLOWFIN_FOAM
+     float film=surfaceFilm*smoothstep(.14,.29,seaY);
+     float seamFoam=film-.128*smoothstep(.15,.31,wave.w);
+     float fray=smoothstep(.095,.369,seamFoam+.346*relief+.114*mid.x+.167*chop.w);
+     foam+=film*(.14+1.11*fray)*(.62+.38*fold)*(.62+.38*smoothstep(-.25,.28,.54*mid.y+.48*chop.x+.43*chop.z));
+     #endif
      water=mix(water,chalk,clamp(foam+lather/(1.+.345*lather),0.,.948));
      // Distinct footprints for the broad reflected sky and the finite
      // sun/moon. Grazing facets trade peak intensity for angular width.
      float under=1.-.58*shortLod-.42*closeLod;
      float ray=uv.x-sun.x+n.x*(.102+.42*r)+.022*rill.x+.036*wave.z+.026*wave.y;
-     float dist=ray/(.016+.139*r+.005*moon+.004*under);
+     float dist=ray/((.016+.139*r+.005*moon+.004*under)*(1.-.49*lagoon));
      float incidence=(n.y+.36*(eye-sun.z)+.109*viewX*n.x+.068*crossSea.y*(1.-shortLod))/(.055+.034*under+.014*speed+band);
      float d2=dist*dist;
      float pathLight=1./(1.+d2);
@@ -1457,7 +1522,12 @@ function ocean(){
      float light=pathLight*(.067+.343*halo+.183*silver*lace)+disk*disk*(1.39-.51*under)*lit;
      light+=pathLight*(.42*lip+.246*silk+.24*gleam+.202*fold*exposed);
      light+=.109*(1.-resolved)*pathLight*(.35+.65*inside);
-     light+=times.z*(.128*halo+.183*crest+.162*edge)*(.92+.28*mid.y);
+     light+=(times.z-.86*lagoon)*(.128*halo+.183*crest+.162*edge)*(.92+.28*mid.y);
+     if(lagoon>.5){
+       // A high sun has a short, broken footprint, brightest on resolved slopes.
+       light*=.38+.57*exposed;
+       water=mix(water,vec3(.009,.65,.745),.105*inside);
+     }
      water+=solar*light*(1.-water*.65);
      color=mix(painted,water,reach);
    }
@@ -1468,9 +1538,10 @@ function ocean(){
      float bankWeight=day*cap+mist*(.58*cap+.24*right)+moon*cap;
      float nearSail=day*sailBand;
      float craft=nearSail+moon*(1.-smoothstep(.011,.029,abs(x-.909)))+
-                 setting*(1.-smoothstep(.011,.023,abs(x-.053)));
+                 (setting-lagoon)*(1.-smoothstep(.011,.023,abs(x-.053)))+lagoon*canoe;
+     bankWeight+=lagoon*(.76*(1.-smoothstep(.46,.662,x))+.63*spit);
      float nightLamp=moon*(1.-smoothstep(.005,.019,abs(x-.920)));
-     float tower=setting*smoothstep(.901,.963,x);
+     float tower=(setting-lagoon)*smoothstep(.901,.963,x);
      float depth=smoothstep(.003,.138,fall);
      float far=1.-smoothstep(.062,.183,fall);
      float open=1.-smoothstep(.055,.119,fall);
@@ -1498,7 +1569,8 @@ function ocean(){
      float sailRed=smoothstep(.067,.27,wet.r-wet.g)*(1.-smoothstep(.42,.72,wet.g))*nearSail;
      float gleam=smoothstep(.025,.22,wet.r-wet.b)*nightLamp*far;
      float gloss=(1.-smoothstep(.016,.105,fall))*(.084+.03*day);
-     float body=mix(.13,.96,pigment)*(1.-setting*smoothstep(.48,.78,wet.r));
+     float body=mix(.13,.96,pigment)*(1.-(setting-lagoon)*smoothstep(.48,.78,wet.r));
+     body+=lagoon*canoe*smoothstep(.61,.94,wet.r)*.81;
      float broken=mix(.83,part,smoothstep(.001,.019,fall));
      float mask=smoothstep(0.,.005,fall)*clamp((solid*body+gloss)*broken+.16*gleam,0.,.81);
      vec3 wash=wet*vec3(.82,.89,.95)+vec3(.013,.019,.022);
@@ -1587,7 +1659,8 @@ function ocean(){
  const scenes=[
   [[.652,.413,.107],[.007,.141,.188],[.045,.558,.521],[.668,.751,.709],[.975,.649,.272]],
   [[.580,.4544,.115],[.009,.225,.347],[.075,.578,.619],[.667,.881,.882],[.058,.072,.078]],
-  [[.6345,.457,.136],[.007,.037,.164],[.046,.172,.437],[.485,.224,.367],[1.12,.493,.184]],
+  lineTrip ? [[.783,.455,.51],[.011,.454,.684],[.076,.856,.836],[.42,.812,.977],[.982,.987,.933]]
+           : [[.6345,.457,.136],[.007,.037,.164],[.046,.172,.437],[.485,.224,.367],[1.12,.493,.184]],
   [[.646,.464,.162],[.003,.033,.091],[.024,.184,.269],[.187,.291,.432],[.656,.675,.701]]
  ];
  // The original horizon stays at full resolution. The water samples only
@@ -1600,7 +1673,8 @@ function ocean(){
   return getTexture(card)
  });
  G.uniform1i(G.getUniformLocation(P,'skyPalette'),2);
- let prior=-1,hadWake=false,hadFish=false,hadHoop=false,hadTrail=false,hadPulse=false;
+ const cloudLight=[[.982,.987,.933],[.118,.178,.207],[.658,.728,.774]];
+ let prior=-1,lastSky=-1,hadWake=false,hadFish=false,hadHoop=false,hadTrail=false,hadPulse=false;
  function pulse(location,e,duration,span,magnitude){
    const age=e?t-e.time:-1;
    if(age<=0||age>=duration){G.uniform4f(location,0,0,0,0);return false}
@@ -1617,6 +1691,11 @@ function ocean(){
    G.bindTexture(G.TEXTURE_2D,skiesBySite[site]);
    G.uniform3fv(u.sun,s[0]);G.uniform3fv(u.trough,s[1]);G.uniform3fv(u.facet,s[2]);
    G.uniform3fv(u.skyLight,s[3]);G.uniform3fv(u.solar,s[4]);
+   lastSky=-1;
+  }
+  if(lineTrip&&site===2&&lineTrip.state.weather!==lastSky){
+   lastSky=lineTrip.state.weather;
+   G.uniform3fv(u.solar,cloudLight[lastSky]);
   }
   const f=play==='fight'?duel:null,b=boat,s=cl(max(b.speed/4.82,b.coast||0));
   const w=swellTrack,showTrip=b.live&&play!=='title'&&b.ports===w.trip;
@@ -2218,7 +2297,11 @@ function gripFish(f,r){
  const side=.135+.082*sin(.61*spin)+.29*coil*surge+.065*work;
  const yaw=pi*.5-f.turn*(pi*.5-side+prep*(pi+2*side));
  const dir=cos(yaw);
- const roll=(.193+.142*work)*sin(spin*.63)+steer+.24*flight*sin(phase*pi*2)+
+ // The returning yellowfin banks in the light as pressure comes off the leader.
+ // The same body motion stays visible with all action prompts switched off.
+ const bankOut=f.rushing!=null&&k.release!=null?
+   gripEase(f.time-k.release,-.29,.05)*(1-gripEase(f.time-k.release,.05,.76)):0
+ const roll=(.193+.142*work)*sin(spin*.63)+steer+.24*flight*sin(phase*pi*2)+.36*bankOut+
   .21*coil*surge*sin(phase*ta)+.12*drag-.14*pull-.13*bend+.13*thrust;
  const pitch=dir*(shape[1]*sin(spin*.56)-.074*load-.135*pull+
   shape[2]*surge+.087*f.v/(1+abs(f.v))-.886*flight*cos(phase*pi)+.145*plunge+.052*bend-.063*thrust);
@@ -2229,7 +2312,7 @@ function gripFish(f,r){
  const column=max(0,(.75-.17*abs(f.angle))*f.r+.8*shape[2]*surge-.74*pull-.44*load);
  const transmission=exp(-column*flankDepth[site]);
  const contrast=(.215+.78*sqrt(transmission)+.128*work)*(1-(swimmer?.08:.34)*gripEase(bank,.37,.95));
- const opacity=cl(mix(contrast,1,flight));
+ const opacity=cl(mix(contrast,1,flight)+.2*bankOut);
  const shapeInfo=flankMeasure(id),fit=shapeInfo.fit;
  const width=(322+182*weight)*(.73+.215*near+.047*load+.05*pull+.077*flight);
  const tip=flankNose(id,width,pitch,spin,yaw,roll,arc);
@@ -2242,7 +2325,7 @@ function gripFish(f,r){
  const h=width*flankHeight[id]*.001,c=cos(pitch),s=sin(pitch);
  const radius=.56*h*abs(c)+.41*width*fit*abs(s*dir)+4;
  const attack=cl(.404+.45*(1-near)+.74*range+.11*bank+.35*shape[2]*surge-
-   .115*surge-.053*load-.094*pull+.052*sin(t*2.92)+.44*plunge+(swimmer?-.085:.08)*bank+.047*bend+.079*thrust);
+   .115*surge-.053*load-.094*pull+.052*sin(t*2.92)+.44*plunge+(swimmer?-.085:.08)*bank+.047*bend+.079*thrust-.31*bankOut);
  const jump=f.leap*(137+25*weight);
  const center=surface+(attack*2-1)*mix(radius,.55*h+4,flight)-jump;
  const wet=cl(.5+(center-surface)/max(1,2*radius));
@@ -2907,7 +2990,76 @@ function resonanceQuiet(){nearSea.idle()}
 function resonanceWash(size){try{return nearSea.surface(size)}catch{nearSea.fault();return false}}
 function resonanceNet(success,offset=0){try{nearSea.net(success,offset)}catch{nearSea.fault()}}
 
+// The lift hands over its last pose at age zero. Time since the lift
+// drives the entire stroke so pausing cannot throw net and body out of sync.
+function catchStroke(seconds,kg,id,large){
+ const style=catalog[id][2],load=cl(sqrt(kg)*.22);
+ const flat=id===8||id===70,slender=style===7||id===9;
+ const power=flat?.57:style===5?.78:slender?1.08:1;
+ const period=.87+.39*load+.037*(id%5)+(flat?.16:0);
+ const q=seconds/period;
+ // Contract behind the gills, reverse into the tail, then relax.
+ // The first effort is a doublet. Later flicks are short and spaced out.
+ const interval=3.4+(id%7)*.116;
+ const loop=Math.floor(q/interval),u=q-loop*interval;
+ const gain=loop===0?1:.45+.09*sin(loop*2.14+id);
+ const lobe=(s,start,peak,end)=>gripEase(s,start,peak)*(1-gripEase(s,peak,end));
+ const flex=s=>gain*(lobe(s,.03,.176,.287)-.86*lobe(s,.191,.342,.49)
+    +.38*lobe(s,.37,.49,.68)-.53*lobe(s,.745,.88,.982)
+    +.35*lobe(s,.89,1.03,1.21)+.24*lobe(s,2.03,2.14,2.28)-.14*lobe(s,2.16,2.29,2.42));
+ const bend=power*flex(u),tail=power*flex(u-(slender?.099:.063));
+ const spring=power*flex(u-.127);
+ const drive=cl(.82*abs(bend)+.53*abs(tail));
+ const elapsed=gripEase(q,0,.23);
+ // Carry completed phase across the quiet end of each cycle.
+ const strokes=loop*1.75+gripEase(u,.035,.58)+.51*gripEase(u,.75,1.23)+.24*gripEase(u,2.02,2.43);
+ const phase=.97*q+(3.8*period-.97)*.16*(1-exp(-q/.16))+5.28*strokes;
+ const breath=.5+.5*sin(5.8*q+id*1.73-.36*drive);
+ const splash=large?cl((u-.31)/.84):0;
+ return {bend,tail,spring,drive,phase,breath,elapsed,load,splash,gain}
+}
 // Share geometry between the moving scoop, portrait, and live release.
+// Wake left at the actual load point. A lifted bag drains downwards;
+// a large, partly immersed fish sends a second crest back from its tail.
+function landingRecoil(frame){
+ const {large,fishX,span,fit,surface,netX,strength,shine,foam,clock}=frame
+ if(clock<0||clock>1.58)return
+ const stern=large?fishX-span*fit*.34:netX
+ C.save()
+ C.lineCap='round'
+ for(let j=0;j<2;j++){
+  const u=(clock-(j?.32:.03))/(.88+.31*strength)
+  if(u<=0||u>=1)continue
+  const v=sqrt(u),rx=(large?59:91)+v*(141+81*strength)
+  const ry=rx*(large?.136:.107)
+  const x=stern-(large?41:0)*v+(j?23:0), y=surface+(large?24:5)+u*16
+  const force=sin(pi*v)*(1-u)*(j?.60:1)
+  for(const dir of [-1,1]){
+   const a=dir===1?.09:pi+.08
+   C.beginPath()
+   C.ellipse(x,y,rx,ry,-.025,a,a+(large?1.51:2.53))
+   C.globalAlpha=force*.6
+   C.lineWidth=4.8-2*u;C.strokeStyle=foam;C.stroke()
+   C.globalAlpha=force*.97
+   C.lineWidth=1.65;C.strokeStyle=shine;C.stroke()
+  }
+  if(large&&j===0){
+   // The first tail beat throws a few coherent jets, each following
+   // its own flight time. They disappear on contact with the surface.
+   for(let i=0;i<5;i++){
+    const q=(clock-.115-i*.013)/(.38+.045*i)
+    if(q<=0||q>=1)continue
+    const dx=55+22*i, rise=(i%2?54:88)+16*strength-i*5
+    const drop=(p)=>[stern-dx*p-i*7,y-4*rise*p*(1-p)+p*7]
+    const [xx,yy]=drop(q),[bx,by]=drop(max(0,q-.058))
+    C.beginPath();C.moveTo(bx,by);C.lineTo(xx,yy)
+    C.lineWidth=3.9-.27*i;C.globalAlpha=.88*sin(pi*q)
+    C.strokeStyle=shine;C.stroke()
+   }
+  }
+ }
+ C.restore()
+}
 function landingFrame(u){
   // Only the bamboo and its ties are rigid. Form the bag from the load
   // each frame so a submerged empty dipper and a catch don't hang alike.
@@ -2927,8 +3079,8 @@ function landingFrame(u){
   const ease=(a,b)=>gripEase(u,a,b);
   const large=mass>=5 || selected===6 || selected===10;
   const night=site===3;
-  const shine=['#ffedba','#e1f7ee','#ffd29a','#c6e6f1'][site];
-  const foam=['#aee4d8','#a5e4e9','#ec9c86','#87b8d8'][site];
+  const shine=['#ffedba','#e1f7ee',lineTrip?'#fffce0':'#ffd29a','#c6e6f1'][site];
+  const foam=['#aee4d8','#a5e4e9',lineTrip?'#b6f2ee':'#ec9c86','#87b8d8'][site];
   const dip=ease(.015,.49),leave=ease(.37,1.07),run=large?ease(.17,.92):ease(.31,.90);
   const strength=cl(sqrt(mass)*.34),floatY=-17*elevation(boat.x,boat.z+2.5,t);
   // A short pulse at the end of the haul travels from the throat of the
@@ -2960,11 +3112,32 @@ function landingFrame(u){
   const liftOff=ease(.205,.46),bearing=1-liftOff;
   // A knife-thin saury and a curled eel need the rail below the eye.
   const seat=min(53-.205*h+7*strength,18+.152*h)-(selected===23?20:selected===9?16:0);
-  const fishX=720+(large?233*run+surge:244*run-54*dip*bearing-14*flex)+4*sin(t*1.11);
+  // Leave visible water between a long bill and the sail on the horizon.
+  const berth=large&&lineTrip&&site===2?655:720;
+  const fishX=berth+(large?233*run+surge:244*run-54*dip*bearing-14*flex)+4*sin(t*1.11);
   const fishY=large?base-8+23*dip+145*leave+.66*surge:
     mix(netY+seat+.69*sag,surface-.136*h+leave*111,liftOff);
   const tilt=(large?-.054-.0033*surge:angle-.04-.156*liftOff-.054*flex)+run*.28+.012*sin(t*2.4);
-  return {rig,large,night,shine,foam,dip,leave,run,base,surface,netX,netY,angle,netAlpha,fit,span,h,fishX,fishY,tilt,strength,bearing,sag,flex,clock,surge}
+  const frame={rig,large,night,shine,foam,dip,leave,run,base,surface,netX,netY,angle,netAlpha,fit,span,h,fishX,fishY,tilt,strength,bearing,sag,flex,clock,surge};
+  if(lineTrip&&play==='won'){
+   const stroke=frame.stroke=catchStroke(age,mass,selected,large);
+   const {bend,tail,spring,load}=stroke;
+   const light=cl(h/92,.45,1);
+   frame.fishX+=(large?15:7)*(tail-.67*bend);
+   frame.fishY-=light*((large?17:19)*max(0,bend)-5*spring+3.7*abs(tail));
+   const recoil=(6+12*load)*response(0,18,4.9)
+   frame.fishY+=recoil*(large?.82:1)
+   frame.tilt+=(large?.052:.083)*(.77*tail-.52*spring+.42*bend);
+   if(!large){
+    // The bag takes the impact while the rim and handle stay joined.
+    frame.netY+=4*spring+recoil*.66;
+    frame.angle+=.022*spring;
+    frame.press=(6+6*load)*abs(spring)-4*abs(bend)+recoil*.34;
+    frame.sway=11*(spring-.56*tail);
+    frame.flex+=.30*spring;
+   }
+  }
+  return frame
 }
 function netPocket(frame,wet){
   const {strength,bearing,h,angle}=frame;
@@ -3073,6 +3246,10 @@ function bambooFrame(frame,front=false,wet=0){
     C.save();C.translate(0,-1.65);path(rig.front,null,shine,1.45);C.restore();
     path(rig.knot,null,'#423225',4.5);
     path(rig.knot,null,'#d5bb8a',2.2);
+    if(lineTrip&&play==='net'&&landingPass.stage==='sweep'&&landingPass.band){
+     C.globalAlpha=1;
+     path(rig.front,null,'#ffedac',4.7)
+    }
     C.restore();
     netWater(frame,pocket,wet);
   }
@@ -3200,7 +3377,7 @@ function sideRail(frame){
  // stem and let the shaft rise with the hull, not with the fish's roll.
  const alpha=C.globalAlpha;
  const bob=.68*(base-410)+2.5*sin(1.5*t+.53),wash=3*sin(t*3.16+.6);
- const dusk=site===2;
+ const dusk=site===2&&!lineTrip;
  const cool=night?'#6994a7':dusk?'#b4674e':'#986338';
  const ink=night?'#0a1b26':'#231f1a',rim=night?'#a4b5bc':dusk?'#f0a161':'#e2b675';
  const rail=night?'#2f485d':dusk?'#643335':'#574334';
@@ -3395,7 +3572,12 @@ function advanceLanding(dt){
   // The tail can start to starboard of the hoop. During the turn-in this
   // is incoming travel, not a missed pass. Only arm on the outward leg.
   const passed=u>.50&&n.delta>128;
-  if(((u>=1||passed)&&!n.grab)||a>=n.duration+.68)pickUp(n,true);
+  if(((u>=1||passed)&&!n.grab)||a>=n.duration+.68){
+   // A slow or short-billed fish can still overlap the hoop at timeout.
+   // Surface trips require an actual input, even on that last frame.
+   if(lineTrip)n.band=0;
+   pickUp(n,!lineTrip)
+  }
  }else if(n.stage==='miss'||n.stage==='dive'){
   const u=cl(a/.67),wake=sin(pi*u),sink=glide(u,.02,.78);
   f.x=n.before.x+46*wake-127*sink;
@@ -3405,7 +3587,11 @@ function advanceLanding(dt){
   f.spin=n.spin+=dt*10;
   n.y=targetY-39*wake;n.wet=1-.61*wake;
   if(u===1){
-   if(n.stage==='dive'){snap(duel.missedPulls?'差一次，鱼从网边溜了':'两次错过，鱼挣脱了');return}
+   if(n.stage==='dive'){
+    if(lineTrip)lineTrip.lost('鱼从船边溜走了')
+    else snap(duel.missedPulls?'差一次，鱼从网边溜了':'两次错过，鱼挣脱了')
+    return
+   }
    n.attempt=1;n.stage='sweep';n.timer=0;n.duration+=.44;
    n.lead*=-.42;n.aim=720;n.from={...f}
   }
@@ -3459,6 +3645,40 @@ function guideBinding(n,frame,entry){
  }
  C.restore()
 }
+// The moving leader and the boil give the net its timing cue. Keep the fish
+// below the surface until the player has committed to a successful lift.
+function landingBoil(n,alpha){
+ const ready=n.stage==='sweep'&&n.band>0
+ const width=ready?94:75
+ const x=mix(fx,n.fish.x,.33),y=fy+2
+ C.save()
+ C.globalAlpha*=alpha
+ C.translate(x,y)
+ C.rotate(.025*sin(t*4.9))
+ C.lineCap='round'
+ const gain=C.globalAlpha
+ for(let i=0;i<3;i++){
+  const u=(t*1.15+i/3)%1,w=width*(.46+u),h=w*.18
+  C.globalAlpha=gain*sin(pi*u)*.85
+  C.beginPath()
+  C.moveTo(-w,-h*.16)
+  C.bezierCurveTo(-w*.78,h*1.25,w*.45,h*1.1,w,h*.16)
+  C.moveTo(w*.89,-h*.46)
+  C.quadraticCurveTo(w*.34,-h*1.39,-w*.47,-h*.79)
+  C.strokeStyle='#003c508a';C.lineWidth=4;C.stroke()
+  C.strokeStyle=ready?'#fff2ab':'#d3fbf4';C.lineWidth=2;C.stroke()
+ }
+ C.globalAlpha=gain
+ const kick=sin(8*t)*6
+ C.beginPath()
+ C.moveTo(-68,2)
+ C.bezierCurveTo(-32,-3,-22,-21+kick,0,-5)
+ C.quadraticCurveTo(19,2,48,-3)
+ C.bezierCurveTo(18,9,-16,13,-68,2)
+ C.fillStyle=grad(0,-14,0,11,'#fff9d7','#97e5df','#00476022')
+ C.fill()
+ C.restore()
+}
 function paintLanding(){
  if(duel?.tandem)return pairScoop()
  const n=landingPass,f=n.fish,big=n.large,frame=landingFrame(0);
@@ -3477,8 +3697,16 @@ function paintLanding(){
   frame.sway=pull*(.56*(f.x-n.x)-12*sin(12*u));
   frame.angle+=pull*(.023+.034*frame.strength-.026*cos(11*u))
  }
- if(!big)bambooFrame(frame,false,n.wet);
- drawNetFish(selected,f.x,f.y,f.width,f.angle,f.spin,f.wet,f.yaw);
+ if(lineTrip&&big)lineTrip.scoop(frame,n,false)
+ else if(!big)bambooFrame(frame,false,n.wet);
+ const reveal=lineTrip?(lift?gripEase(n.timer,.06,.29):0):1;
+ if(reveal<1)landingBoil(n,1-reveal)
+ if(reveal>0){
+  C.save();C.globalAlpha*=reveal;
+  drawNetFish(selected,f.x,f.y,f.width,f.angle,f.spin,f.wet,f.yaw);
+  C.restore()
+ }
+ if(lineTrip&&big)lineTrip.scoop(frame,n,true)
  if(!big)bambooFrame(frame,true,n.wet);
  else {
   C.save();C.globalAlpha=entering;sideRail(frame);C.restore()
@@ -3532,6 +3760,7 @@ function paintLanding(){
   hand(arm.x,arm.y,1,arm.s,arm.a,arm.o,end,true)
  }
  if(frontLeft)frontLeft();
+ if(lineTrip)return
  if(!lift)guideBinding(n,frame,present);
  rect(0,565,W,245,grad(0,565,0,H,'#071f2700','#031c29b8','#031922ed'));
  const rhythmCue=pullSignal()
@@ -4388,6 +4617,10 @@ function canDraw(f){
 function catchGrip(pointer,x,y){
  const f=duel;
  if(f&&lesson?.input===pointer)lesson.handAt={x,y};
+ // Returning to a running fish gives this finger a fresh origin. It still
+ // has to make a valid lift before the turn closes.
+ if(f&&lesson?.input===pointer&&typeof pointer==='number'&&onReturn(f))
+  f.returnHold={id:pointer,x,y}
  if(f&&play==='fight')scullStart(f,pointer,x,y);
  if(lesson?.input!==pointer||!canDraw(f)||f.drawn)return;
  f.anchor={pointer,x,y,base:f.drawMeters||0,peak:0}
@@ -8238,7 +8471,11 @@ function inkPlate(id,pigment){
  }
  g.restore();
  g.lineWidth=.86/scale;g.strokeStyle='#11353fc4';g.stroke(silhouette);
- return [plate,0,0,plate.width,plate.height]
+ const cut=[plate,0,0,plate.width,plate.height]
+ // Remember where the trimmed print sits in the atlas. Keep drawImage's
+ // five positional arguments unchanged for the existing field guide.
+ cut.crop={x:x+left-1,y:y+top-1,w:dx,h:dy}
+ return cut
 }
 // Fine pen work for the four trophy plates. All coordinates are on a
 // 920 by 500 study, aligned to the registered fish centre at (459,249).
@@ -13421,6 +13658,8 @@ function makeFish(restored){
   [536,1137,470,1131,10],[852,1141,796,1134,9],[1154,1142,1102,1141,14]
  ];
  for(const {row,fin} of floodPlates){anatomy.push(row);pectoral.push(fin)}
+ // Retain the original atlas landmarks even when WebGL creation fails.
+ if(lineTrip)lineTrip.print.eyes=anatomy.map(row=>row.slice(8,11))
  const canvas=restored||document.createElement("canvas");
  if(!restored){
   // Start with the exact underwater target. Resizing the 960px journal
@@ -13432,7 +13671,7 @@ function makeFish(restored){
   // 2D/WebGL hand-off. Keep only the original full-resolution image.
   const first=document.createElement('canvas');
   first.width=first.height=1;
-  first.getContext('2d')?.drawImage(trench,0,0,1,1,0,0,1,1);
+  if(trench)first.getContext('2d')?.drawImage(trench,0,0,1,1,0,0,1,1);
   canvas.addEventListener('webglcontextlost',e=>{
    e.preventDefault();swimmer=null;suspend()
   });
@@ -13448,6 +13687,7 @@ function makeFish(restored){
  sh(g.VERTEX_SHADER,`attribute vec3 pt;
 uniform vec4 pose;
 uniform float turnArc;
+uniform highp vec4 catchMove;
 uniform highp vec3 morph;
 uniform highp vec4 light;
 uniform highp vec4 axis, girth, coat, blade;
@@ -13528,7 +13768,7 @@ void main(){
   float lever = smoothstep(-.01,.76,along);
   float stroke = t*1.14+.84-1.52*clamp(along,0.,1.);
   float cup = .49+.44*sin(stroke);
-  float pitch = cos(stroke)*lever*feather;
+  float pitch = (cos(stroke)+.66*catchMove.y)*lever*feather;
   float protrude = min(.038,blade.z*.22)*feather*lever*cup;
   float shadeY = high+.42+.63*cup;
   float cover = 1.-smoothstep(.32,1.51,shadeY*shadeY+base*base);
@@ -13537,7 +13777,8 @@ void main(){
   float throat=clamp(bodyY,-1.,1.);
   float slot=u-blade.x-.011-.053*throat*throat;
   float pump=.5+.5*sin(light.x*2.16+.114*t+.71*throat);
-  float inhale=pump*pump*(1.-.69*swift)*step(.5,coat.y);
+  pump=mix(pump,catchMove.z,catchMove.w);
+  float inhale=pump*pump*(1.-(.69-.44*catchMove.w)*swift)*step(.5,coat.y);
   float surround=(1.-fin)*(1.-smoothstep(.735,.791,u));
   float gill=surround*(1.-smoothstep(.008,.077,abs(slot-.013)));
   float breath=gill*(1.69*inhale-.38);
@@ -13562,7 +13803,30 @@ void main(){
   // During a loaded change of heading, the gill plate moves first.
   // Integrate a circular spine backward along arc length. Rotate each
   // cross-section about its centre, leaving the jaw projection intact.
-  if(turnArc!=0.0 && u<.79){
+  if(catchMove.w>0.){
+    // The trunk and peduncle bend on different clocks. Integrate their
+    // tangents along the spine, shortening projected X as the body folds.
+    // Rotate each cross section and its normal in the same local frame.
+    float q=u-.54, tail=min(0.,u-.32);
+    vec2 trunkArc=vec2(.41,.82)*catchMove.x;
+    vec2 tailArc=vec2(.66,.78)*catchMove.y;
+    vec2 d=q*trunkArc+tail*tailArc;
+    vec2 offset=.5*(q*q*trunkArc+tail*tail*tailArc);
+    float shortening=dot(trunkArc,trunkArc)*q*q*q/6.
+        +dot(tailArc,tailArc)*tail*tail*tail/6.
+        +dot(trunkArc,tailArc)*tail*tail*(tail/3.-.11);
+    float c=inversesqrt(1.+dot(d,d));
+    d*=c;
+    vec2 k=d/(1.+c);
+    mat3 joint=mat3(c,d.x,d.y,-d.x,1.-k.x*d.x,-k.x*d.y,-d.y,-k.y*d.x,1.-k.y*d.y);
+    vec3 center=vec3(x-.85*shortening,offset);
+    vec3 local=vec3(p.x-x,p.yz);
+    // Bellows at the gill cover and lips move out of phase.
+    local.y-=.012*catchMove.w*(1.-catchMove.z)*smoothstep(.86,.97,u)*(1.-smoothstep(-.04,.022,y));
+    local.z+=.006*catchMove.w*breath*pt.z;
+    p=orient*(center+joint*local);
+    orient=orient*joint;
+  }else if(turnArc!=0.0 && u<.79){
     float sToGill=.79-u;
     float angle=turnArc*sToGill;
     float c=cos(angle), q=sin(angle);
@@ -13593,8 +13857,9 @@ void main(){
   float spread=(1.-smoothstep(.038,.86,abs(n.x-.23)));
   float arcMask=(1.-fin)*smoothstep(.15,.41,u)*(1.-smoothstep(.84,.96,u));
   float arcLight=.21+.79*clamp(.50+.54*turnLight,0.,1.);
+  float flash=.56*abs(catchMove.x-catchMove.y)+.48*abs(catchMove.x);
   coatLight=vec4((arcLight-.862)*arcMask,
-                 (.21+.79*spread)*(.14+.86*sweep)*smoothstep(.49,.92,slab),
+                 (.21+.79*spread)*(.14+.86*sweep+flash*arcMask)*smoothstep(.49,.92,slab),
                  valve,push*(.12*tangent-.084*beat));
   // Fit tall atlas cells without changing the silhouette aspect ratio.
   float fit = min(1.0,.53/max(pose.w,.001));
@@ -13608,6 +13873,7 @@ varying mediump vec3 flank, wing, rollLight;
 varying mediump vec4 coatLight;
 uniform sampler2D paint;
 uniform highp vec4 region,light,coat,iris;
+${typeof tideInkShader==='string'?'uniform highp vec3 transferInk;':''}
 uniform highp vec3 morph;
 uniform highp vec4 raster;
 uniform highp float keels;
@@ -13786,6 +14052,7 @@ void main(){
   color*=1.-vec3(.289,.141,.046)*depth;
   color=mix(color,water,clamp(light.y+.034*depth,0.,.73));
   color=mix(color,dye,plate*.19);
+${typeof tideInkShader==='string'?tideInkShader:''}
   gl_FragColor=vec4(color,paper.a*(1.-film*(.074+under*.101)));
 }`);
  g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw Error(g.getProgramInfoLog(pr));g.useProgram(pr);
@@ -13803,11 +14070,15 @@ void main(){
  let u=['pose','region','light','morph','axis','girth','coat','iris','raster','blade','keels','turnArc'].map(x=>g.getUniformLocation(pr,x));g.enable(g.DEPTH_TEST);
  // This WebGL context belongs to the fish pass. A new program after
  // context restoration starts with an empty cache and binds its own atlas.
- let lastTurnArc=0;
+ const motion=g.getUniformLocation(pr,'catchMove');
+ const rubbed=lineTrip?g.getUniformLocation(pr,'transferInk'):null;
+ let lastTurnArc=0,hadStroke=false;
  const cells=anatomy.map((_,id)=>cell(id));
  let plate=-1,boundAtlas=-1,lastView=0,lastHeight=0,lastMorph=-2,iw,ih,W0,H0,scales;
- swimmer=(id,x,y,w,swim,a,r,haze,slot=-1,curve=0)=>{
-  const size=bay?(bay.exporting?960:Math.min(736,Math.ceil(V.width*.36/16)*16)):folio?(folio.shot?960:Math.min(712,Math.ceil(V.width*.34/16)*16)):journal||play==='net'||play==='won'||play==='release'?960:play==='fight'?480:(V.width<1600?672:864);
+ swimmer=(id,x,y,w,swim,a,r,haze,slot=-1,curve=0,stroke=null)=>{
+  const print=lineTrip?.print;
+  if(rubbed)g.uniform3f(rubbed,print.ink,print.eye,print.gleam);
+  const size=print?.hires?1920:bay?(bay.exporting?960:Math.min(736,Math.ceil(V.width*.36/16)*16)):folio?(folio.shot?960:Math.min(712,Math.ceil(V.width*.34/16)*16)):journal||play==='net'||play==='won'||play==='release'?960:play==='fight'?480:(V.width<1600?672:864);
   const resize=canvas.width!==size;
   if(resize){canvas.width=size;canvas.height=round(size*49/96)}
   const far=bay?!bay.exporting:!journal&&w<394&&play!=='fight'&&(play==='drop'||play==='nibble'||play==='bite'||play==='title'||slot>=0&&play==='won');
@@ -13820,7 +14091,13 @@ void main(){
    g.viewport(ox,oy,vw,vh);lastView=ox||oy?0:vw;lastHeight=vh
   }
   if(far&&!batch){g.enable(g.SCISSOR_TEST);g.scissor(0,0,min(size,vw+2),min(canvas.height,vh+2))}
-  const morph=bay ? .16 : journal?-1:play==='bite'||play==='fight'?1:play==='nibble'?.38:.16;
+  const morph=stroke?.16+.49*stroke.drive:bay ? .16 : journal?-1:play==='bite'||play==='fight'?1:play==='nibble'?.38:.16;
+  if(stroke){
+   g.uniform4f(motion,stroke.bend,stroke.tail,stroke.breath,stroke.elapsed);
+   hadStroke=true
+  }else if(hadStroke){
+   g.uniform4f(motion,0,0,0,0);hadStroke=false
+  }
   if(plate!==id||resize){
    const [src,l,b,cw,ch]=cells[id],row=anatomy[id],fin=pectoral[id],ky=b+.5*ch;
    iw=src.width;ih=src.height;W0=cw;H0=ch;scales=row[12];
@@ -13852,7 +14129,7 @@ void main(){
    g.uniform1f(u[11],curve);
    lastTurnArc=curve
   }
-  g.uniform4f(u[2],(bay?bay.clock:folio?folio.clock:t)*2.54,haze,bay?0:haze>0&&rope?cl(rope.depth/port().bed):0,bay?Number(bay.port===3):folio?(folio.page>=9?1:0):site===3&&!journal?1:0);
+  g.uniform4f(u[2],(print?.lock??(bay?bay.clock:folio?folio.clock:t))*2.54,haze,bay?0:haze>0&&rope?cl(rope.depth/port().bed):0,bay?Number(bay.port===3):folio?(folio.page>=9?1:0):site===3&&!journal?1:0);
   if(slot<=0)g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
   // A curved spine can expose both flanks in a single view. Let the
   // depth buffer pick the near side only during those brief turns.
@@ -14478,6 +14755,7 @@ function hook(){const liftView=deep>.94&&underwater.view?.line===rope;deep=0;gra
  if(lesson?.giant)startPace(duel,target);
  go('fight');side=-1;pump=.23;stress=.45;splash(25,1.15);pluck(310,.055,.21,764)}
 function landed(){
+ if(lineTrip)return lineTrip.land()
  let rec=historyBook[selected]||{count:0,max:0};const fresh=rec.count===0,heavier=mass>rec.max;
  rec.count++;rec.max=max(mass,rec.max);historyBook[selected]=rec;
  const bonusPair=tandemCredit(duel);
@@ -14587,6 +14865,7 @@ function stepGame(dt){
  if(rubbing||journal||paused||chart)return;
  if(cove){schoolStep(dt);return}
  t+=dt;age+=dt;transfer=max(0,transfer-dt);pump=max(0,pump-dt);jig=max(0,jig-dt);flash=max(0,flash-dt);
+ if(lineTrip)return lineTrip.step(dt)
  if(play==='sail'&&lesson?.runSea)mapRun();
  if(play==='sail'&&lesson?.repeatBait&&!lesson.chum&&age>=.3)scatterBait()
  steer(dt);let h=elevation(boat.x,boat.z,tideTime()),d=0;
@@ -14746,11 +15025,13 @@ function underwater(visitor=null,split=false){
       // Entry level, coasting speed, extra stroke, probe length, probe pitch, timing.
       styles:[[46,4.6,5,17,4,1.6],[-43,6.3,8,22,3,2.4],[-71,5.1,7,16,9,1.55],[31,4.1,4,15,6,2.05],
               [-38,6.5,7,22,3,2.4],[110,3.1,6,13,9,1.9],[126,3.6,4,12,7,1.5],[88,5.6,4,15,8,1.22]],
-      shadow:grad(0,0,0,H,'#06193aaa','#0a396468','#05335255','#06173685'),
+      shadow:lineTrip?grad(0,0,0,H,'#25394078','#1d4b4c62','#1d424d66','#072e37a6'):
+        grad(0,0,0,H,'#06193aaa','#0a396468','#05335255','#06173685'),
       backdrop:grad(0,0,0,H,...[
         ['#edcc8748','#65b38f3c','#285f6469','#102a37bd'],
         ['#70a0a064','#21776b62','#083f4477','#081c39cc'],
-        ['#ff975e82','#36568a44','#0c345d78','#061733c1'],
+        lineTrip?['#ffc08080','#4f897e57','#335e667e','#0a2732d8']:
+          ['#ff975e82','#36568a44','#0c345d78','#061733c1'],
         ['#10215e92','#12346eae','#0a1c45ba','#071a38ef']
       ][site]),
       shape:new Path2D('M-32 -.8 C-19 -2 -7 -8 10 -8 Q28 -8 39 -.1 Q34 2 30 4 C12 11 -6 6 -15 4 L-32 1.5Z M-8 -5 L1 -11 6 -7Z M0 6 L-8 11 -6 5Z'),
@@ -14882,7 +15163,7 @@ function underwater(visitor=null,split=false){
   for(let i=0;i<2;i++){
     C.save()
     const slope=i?fold:cos(offset+.28)
-    C.globalAlpha=light*(i?.61:.84)*(1-.15*slope)
+    C.globalAlpha=light*(i?.61:.84)*(1-.15*slope)*(lineTrip?1.16:1)
     C.translate(1180-219*i-track*.68+32*sin(t*.51+i*2.1)+17*slope,-14)
     C.transform(i?.5+.069*slope:.98+.115*slope,0,-.5+.091*slope-.21*i,1-.19*optical,0,0)
     C.drawImage(s.shaft,-404,0,760,692)
@@ -15059,24 +15340,26 @@ function underwater(visitor=null,split=false){
     C.restore()
   }
   function leader(delta){
-    const anchor=X-delta,cp=X-delta*.29+14*flow
+    const anchor=X-delta,taut=lineTrip&&striking?smooth(strikeTime/.14):0
+    const cp=mix(X-delta*.29+14*flow,X-delta*(Y-123)/(Y+5),taut)
     // Keep the final third of the quadratic identical to the lead weight's
     // own path. The top end lags behind the strike as the bow straightens.
     const u=.63,v=1-u
     const bx=v*v*anchor+2*u*v*cp+u*u*X,by=-5*v*v+246*u*v+u*u*Y
     const qx=cp*v+X*u,qy=123*v+Y*u
     const bend=rope.p[6].x-.6*rope.bend
-    const topX=anchor-cl(24*bend,-30,30)-rig*(Y+42)-lunge*68-tug
+    const topX=mix(anchor-cl(24*bend,-30,30)-rig*(Y+42)-lunge*68-tug,
+      X-delta*(Y+42)/(Y+5),taut)
     C.save()
     C.translate(X,Y);C.rotate(rig);C.translate(-X,-Y)
     C.beginPath();C.moveTo(topX,-42)
-    C.bezierCurveTo(topX+flow*22+touch*8,42,bx-.94*(qx-bx),by-.94*(qy-by),bx,by)
+    C.bezierCurveTo(mix(topX+flow*22+touch*8,X-delta*(Y-42)/(Y+5),taut),42,bx-.94*(qx-bx),by-.94*(qy-by),bx,by)
     C.quadraticCurveTo(qx,qy,X,Y)
-    C.lineWidth=1.5;C.strokeStyle=s.foam+'c6';C.stroke()
+    C.lineWidth=1.5+1.3*taut;C.strokeStyle=taut>.52?'#fff1cb':s.foam+'c6';C.stroke()
     if(probing||striking)tightening(probing?(beat-.34)*1.64:strikeTime*2.65,topX,X,Y)
     // Reuse the exact sinker and its sampled quadratic without the
     // stock bait. The eye and the food now have separate inertia.
-    tackle(X,Y,flavor,1.15,1,true)
+    tackle(X,Y,flavor,1.15,1,true,taut)
     C.restore()
     dressHook()
     if(lesson?.runSea?.baited)paintSnood(s,X,Y,bx,by,rig,progress,probeTime,strikeTime,a)
@@ -15800,8 +16083,8 @@ function gripArt(rig,sign){
   // Keep one sea resident. Release the immutable layers on a port change.
   for(const hand of [rig.left,rig.right])if(hand)for(const image of Object.values(hand))image.close?.();
   rig.light=site;rig.left=rig.right=null;
-  rig.cool=['#5cdbc9','#82d6e0','#8795f5','#679aca'][site];
-  const p=rig.palette=[rig.daylight,rig.mist,rig.dusk,rig.moon][site];
+  rig.cool=['#5cdbc9','#82d6e0',lineTrip?'#51ecd3':'#8795f5','#679aca'][site];
+  const p=rig.palette=[rig.daylight,rig.mist,lineTrip?rig.daylight:rig.dusk,rig.moon][site];
   rig.press=C.createRadialGradient(1116,222,2,1116,222,32);
   rig.press.addColorStop(0,p[11]+'ae');rig.press.addColorStop(.46,p[15]+'69');rig.press.addColorStop(1,p[17]+'00');
   rig.padShadow=grad(1074,179,1109,242,p[18]+'00',p[18]+'42',p[18]+'ad');
@@ -16008,7 +16291,7 @@ function gripLight(rig,sign,fast){
   const g=tile.getContext('2d');
   g.globalCompositeOperation='source-over';g.clearRect(0,0,1254,1254);
   g.drawImage(glove,0,0,1254,1254);
-  const day=site===0,mist=site===1,evening=site===2;
+  const day=site===0||(site===2&&!!lineTrip),mist=site===1,evening=site===2&&!lineTrip;
   const lit=sign<0;
   // The original has a broad amber rim. Grade different parts of its
   // shoulder separately so that the two wrists face a single sun.
@@ -16242,6 +16525,7 @@ function gripMonofilament(a,b,sag,drift,meter,feed=null,q=0,branchOnly=false){
  C.strokeStyle=night?'#041b2d88':'#0c2b349e';C.lineWidth=3.04+.49*load;C.stroke();
  C.strokeStyle=taut>.87?'#ffcd84':night?'#c3deeb':site===1?'#fff2c9':site===2?'#ffe6c4':'#ffe9ba';
  C.lineWidth=1.47+.31*load;C.stroke();
+ if(lineTrip&&r)lineTrip.highlight(r.f,taut)
  if(r&&len>78&&r.coupling<.89&&(r.f.timer<.44||tight>.035)){
   // A wet strand catches one continuous moving reflection between the
   // two colour bindings. Use the same cubic so it never floats off-line.
@@ -16352,10 +16636,15 @@ function landing(rel,u){
  if(duel?.tandem)return pairBasket(rel,u)
  const ease=(a,b)=>gripEase(u,a,b);
  const frame=landingFrame(u);
+ if(frame.stroke&&lineTrip)lineTrip.print.adjustLift(frame);
+ if(lineTrip&&play==='won')globalThis.chaoshengFish?.arrange(selected,frame,age);
  const {rig,large,shine,foam,leave,base,surface,netX,fit,span,h,fishX,fishY,tilt}=frame;
  const fishW=span*(1-.29*leave),width=fishW*fit;
- const half=width*.39,phase=t*3.8+(duel.stillSpin||0)+u*u*8;
- const yaw=.12*sin(t*1.75),roll=.12*cos(t*1.54);
+ const stroke=frame.stroke;
+ if(stroke)landingRecoil(frame)
+ const half=width*.39,phase=(stroke?(t-age)*3.8+stroke.phase:t*3.8)+(duel.stillSpin||0)+u*u*8;
+ const yaw=.12*sin(t*1.75)+(stroke?.18*stroke.bend-.09*stroke.tail:0);
+ const roll=stroke?mix(.145*sin((phase-stroke.phase)*.68),.105*cos(t*1.54),stroke.elapsed)+.26*stroke.spring-.12*stroke.bend:.12*cos(t*1.54);
  const shrink=1-.29*leave;
  const settle=rel?1:gripEase(age,0,.49);
  const bob=sin(t*2.32+fishX*.019);
@@ -16373,12 +16662,17 @@ function landing(rel,u){
   return level+amp*(6.6*sin(.031*x-2.24*t)+2.86*sin(.076*x+3.13*t)+
    1.54*cos(.148*x-t*4.6)+2.44*sin(.014*x+1.81*t)
    +(large?1:.41)*onSea*(u*h*tilt*.62-(5+3.9*bob)*gill*gill+9.1*beat*fork))
+   -(large&&stroke?fork*stroke.spring*13:0)
  };
  C.save();C.lineCap='round';C.lineJoin='round';
  const contactX=large?fishX:netX;
  shade(contactX,level+13,large?width*.49:270,large?35:24,(large?.42:.59)*exit);
  bambooFrame(frame);
  const originY=-rig.y[selected]*fishW*.001;
+ const drawBody=()=>frame.model?globalThis.chaoshengFish.land(C,selected,frame.model,yaw,roll,t):
+    stroke&&swimmer?swimmer(selected,0,originY,fishW,phase,yaw,roll,0,-1,0,stroke):
+    fishArt(selected,0,originY,fishW,phase,yaw,roll);
+ if(stroke&&lineTrip)lineTrip.print.pose={originY,fishW,phase,yaw,roll,stroke,tilt,fishX,fishY,large,fit};
  const pose=()=>{C.translate(fishX,fishY);C.rotate(tilt)};
  const bow=h*shrink*.48;
  const wet=large?1:gripEase(fishY+bow-level,-11,5);
@@ -16401,7 +16695,7 @@ function landing(rel,u){
   const submerged=()=>C.transform(1,0,shear,1-squeeze,-level*shear,level*squeeze);
   C.save();C.clip(below,'evenodd');submerged();pose();
   C.globalAlpha=visible*depth;
-  blit=fishArt(selected,0,originY,fishW,phase,yaw,roll);
+  blit=drawBody();
   C.restore();
   if(fishY-bow-abs(tilt)*half<level+24){
    C.save();C.clip(upper);pose();C.globalAlpha=visible;blit();C.restore()
@@ -16439,9 +16733,28 @@ function landing(rel,u){
   }
  }else if(visible>.001){
   C.save();pose();C.globalAlpha=visible;
-  blit=fishArt(selected,0,originY,fishW,phase,yaw,roll);C.restore()
+  blit=drawBody();C.restore()
  }
  bambooFrame(frame,true);
+ if(large&&stroke&&stroke.splash>0&&stroke.splash<1){
+  // The tail slap leaves a pair of separated, tapered wave fronts. They
+  // spread from the outside of the fork instead of tracking the fish.
+  C.save();
+  const s=stroke.splash,tailX=(site===2?655:720)-half*.92;
+  C.translate(tailX,level+4);
+  for(let j=0;j<2;j++){
+   const p=cl(s-.14*j);
+   const w=14+sqrt(p)*(156-j*34),depth=w*.17;
+   C.globalAlpha=stroke.gain*gripEase(p,0,.10)*(1-gripEase(p,.18,.84))*(.88-.35*j);
+   C.beginPath();C.moveTo(-w,0);
+   C.bezierCurveTo(-w*.92,depth,-w*.1,depth*1.32,w*.57,depth*.67);
+   C.bezierCurveTo(-w*.32,depth*1.46+5,-w*1.02,depth+4,-w,0);
+   C.moveTo(-.91*w,-.4*depth);C.quadraticCurveTo(-.78*w,-depth*1.1,.12*w,-depth);
+   C.quadraticCurveTo(-.84*w,-depth*1.2-4,-.91*w,-.4*depth);
+   C.fillStyle=j?foam:shine;C.fill()
+  }
+  C.restore()
+ }
  if(exit>.01){
   const pressIn=large||!frame.pocket?1:gripEase(frame.netY+frame.pocket.depth-level,-9,47);
   const r=large?rim:mix(64+147*pressIn,rim,reach);
@@ -16539,7 +16852,7 @@ function landing(rel,u){
   }
   C.restore();
 }
-function tackle(x,y,flavor,scale=1,swallow=0,submerged=false){
+function tackle(x,y,flavor,scale=1,swallow=0,submerged=false,taut=0){
   const time=typeof t==='number'?t:0
   const bite=Math.max(0,Math.min(1,swallow))
   const kit=tackle.art||(tackle.art=makeTools())
@@ -16552,6 +16865,7 @@ function tackle(x,y,flavor,scale=1,swallow=0,submerged=false){
   if(submerged&&typeof rope==='object'&&rope){
     const bend=Math.max(-181,Math.min(181,338*rope.bend/Math.max(1,rope.depth)))
     startX=-bend;startY=-5-y;ctrlX=-.29*bend+14*flow;ctrlY=123-y
+    if(taut)ctrlX+=taut*(startX*ctrlY/startY-ctrlX)
   }else if(!submerged){
     startX=-37*Math.sin(time*1.39);startY=-99-10*Math.cos(time*1.4)
     ctrlX=startX*.5+flow*36;ctrlY=startY*.5+24
@@ -16899,7 +17213,7 @@ function physical(){
   a.load=pressure*(1-.72*r.drag*(1-r.coupling));
   b.load=pressure*r.coupling;
   if(f.visitor)showVisitor(f,false);
-  const lip=gripFish(f,r);
+  const lip=lineTrip?lineTrip.contact(f,r):gripFish(f,r);
   const damp=r.force;
   const impulse=r.kick*7+sin(f.time*29+f.angle)*r.drag*2.5;
   const bend=f.angle*9+impulse,sink=1+19*(1-cl(damp*1.55))+41*cl(f.loose);
@@ -16909,6 +17223,7 @@ function physical(){
   // The contact solve owns the tips. Work on copies after gripResume so
   // overlapping pulls never integrate wrist corrections into the next one.
   a={...a};b={...b};
+  if(lineTrip)lineTrip.wrist(f,r,h,a,b)
   // The lens is under the surface at hook-up. Bring both wrists into
   // frame together *after* the waterline passes, at their normal scale.
   if(f.lens&&f.time<.445){
@@ -16931,7 +17246,7 @@ function physical(){
   const set=slack*haul*(.074+.065*(1-pay));
   lineWaterCut(lip.x,lip.y,1-r.flank.exposed);
   gripWater(f.surge+.4*stress);
-  traceWake(f,r.flank);
+  if(!lineTrip)traceWake(f,r.flank);
   C.save();
   const lineFade=.58*(1-.79*r.coupling);
   C.globalAlpha=lineFade*tail;
@@ -16964,7 +17279,7 @@ function physical(){
  }
  const readyNow=play==='ready',q=sin(pi*cl(pump/.31)),lift=liftAt(jig);
  const retreat=readyNow?0:gripEase(deep,0,.71);
- const x=readyNow?395:462-113*q+tilt,y=readyNow?510+tilt+(boat.coast||0)*202:491+tilt-104*q-34*stress-52*lift+508*retreat;
+ const x=readyNow?(lineTrip?328:395):462-113*q+tilt,y=readyNow?510+tilt+(boat.coast||0)*202:491+tilt-104*q-34*stress-52*lift+508*retreat;
  if(readyNow){fx=x+37*sin(t*1.39);fy=y+99+10*cos(t*1.4)}
  else {lineWaterCut(fx,fy,1);gripWater(stress)}
  const p={x,y,s:.477+q*.033,a:-.072+q*.096+.025*sin(t*2),o:play==='drop'&&held?.48+.055*sin(t*5.2):.025,load:stress};
@@ -16972,7 +17287,8 @@ function physical(){
  C.beginPath();C.moveTo(j.x,j.y);C.quadraticCurveTo(x-22,y+135,x-174,829);
  C.strokeStyle=site===3?'#abc6d2':'#dabe81';C.lineWidth=1.85;C.stroke();
  hand(x,y,-1,p.s,p.a,p.o,j);
- gripMonofilament(j,{x:fx,y:fy},readyNow?3:19+cl((rope.out-rope.depth)/4)*22,readyNow?2:port().flow*36,readyNow?null:rope.out);
+ const biting=lineTrip&&play==='bite';
+ gripMonofilament(j,{x:fx,y:fy},readyNow?3:biting?0:19+cl((rope.out-rope.depth)/4)*22,readyNow?2:biting?0:port().flow*36,readyNow?null:rope.out);
  if(readyNow)tackle(fx,fy,flavor,1.22,0,false);
  hand(x,y,-1,p.s,p.a,p.o,j,true)
 }
@@ -17047,6 +17363,8 @@ function spray(){
 
 
 let hit=[],hover=[-1,-1],dragID=null,anchorGesture=false;
+// The offshore edition owns one isolated trip, input map and record book.
+const lineTrip=typeof createHandlineTrip==='function'?createHandlineTrip():null;
 function button(x,y,w,h,fn){hit.push({x:x-w*.5,y:y-h*.5,w,h,fn});return abs(hover[0]-x)<w*.5&&abs(hover[1]-y)<h*.5}
 function action(label,x,y,w,fn,main=false){
  let hot=button(x,y,w,78,fn);
@@ -17477,6 +17795,7 @@ function overlay(){
 
 
 function position(e){let b=V.getBoundingClientRect();return b.height>b.width?[(e.clientY-b.top)/b.height*W,(b.right-e.clientX)/b.width*H]:[(e.clientX-b.left)/b.width*W,(e.clientY-b.top)/b.height*H]}
+if(!lineTrip){
 V.addEventListener("pointerdown",e=>{
  if(!visible())return;
  inputTouch=e.pointerType==='touch'||e.pointerType==='pen';
@@ -17706,6 +18025,7 @@ window.addEventListener('keyup',e=>{if(passageWhale){whaleOff(passageWhale,e.cod
  if(cove?.trail?.sweep?.key===e.code)cove.trail.sweep=null;
  if(e.code==='KeyF'&&lesson?.escortBird&&(lesson.input===e.code||lesson.waitGrip?.key===e.code)){letRun(e.code);endLanding(e.code,true);up();return}
  letRun(e.code);endLanding(e.code,true);if(['KeyA','KeyD','Space','Enter','ArrowRight','ArrowLeft'].includes(e.code)||e.code==='KeyE'&&lesson?.sounder&&(lesson.input===e.code||lesson.waitGrip?.key===e.code)||lesson?.reef&&lesson.input===e.code||e.code==='KeyG'&&lesson?.schoolRun&&(lesson.input===e.code||lesson.waitGrip?.key===e.code))up()});
+}
 const returnHub=$('#returnHub');
 // A touch on pause can end over the newly revealed link. Only accept a
 // physical click if its own down event began on the link. Keep keyboard access.
@@ -17721,7 +18041,7 @@ const online=false;
 if(online)returnHub.href='/hub/?skipLangModal=1'+(['classic','bruno','rauno','sketchbook','cosmos'].includes(portalSkin)?'&skin='+portalSkin:'');
 let last=0,acc=0,raf=0,due=0,dirty=true,mounted=false,hostActive=true,pageActive=true,inView=true;
 const visible=()=>pageActive&&!document.hidden&&hostActive&&inView;
-const moving=()=>passageWhale?!passageWhale.still:bay?!bay.photo:folio?!folio.shot:!cove?.photo&&!podPhoto&&!rubbing&&!chart&&!paused&&!pageMap&&!journal&&play!=='lost';
+const moving=()=>lineTrip?.print.still?false:passageWhale?!passageWhale.still:bay?!bay.photo:folio?!folio.shot:!cove?.photo&&!podPhoto&&!rubbing&&!chart&&!paused&&!pageMap&&!journal&&play!=='lost';
 const rate=()=>!moving()?0:passageWhale?30:bay?(bay.pointer!=null?60:30):folio||cove?.whale?30:cove?60:play==='title'?24:play==='ready'||play==='won'?30:60;
 function queue(){
  // User input always takes the first available frame. A dormant scene has no timer.
@@ -17766,6 +18086,7 @@ function wakeSea(){
  if(music&&music.paused)music.play().catch(()=>{})
 }
 function suspend(){
+ if(lineTrip)lineTrip.clear()
  disarm();if(bay)bay.pointer=null;if(cove)cove.press=null;up();dragID=null;hubDown=false;
  if((cove&&!cove.whale&&!cove.scroll||['sail','drop','fight','bite','nibble','net'].includes(play))&&!journal)paused=true;
  // Discard targets of the old scene as soon as ownership of the screen is lost.
@@ -18390,28 +18711,32 @@ function paint(dt,redraw=true){
   returnHub.hidden=true;harborStrip=null;hit=[];paintedPanel=panelKey();
   C.clearRect(0,0,W,H);drawCove();if(paused)help();return
  }
- const showBack=!rubbing&&!vista&&online&&!chart&&!pageMap&&!journal&&(play==='title'||paused);
+ const showBack=!rubbing&&!vista&&online&&!chart&&!pageMap&&!journal&&!lineTrip?.state.page&&(play==='title'||paused);
  if(returnHub.hidden===showBack)returnHub.hidden=!showBack;
  if(!rubbing&&play==='title'&&!vista&&!chart&&!pageMap&&!journal&&!paused&&glow){
   glow(dt);harborBirds(redraw);return
  }
  harborStrip=null;
  hit=[];C.clearRect(0,0,W,H);
+ if(lineTrip?.print.still){lineTrip.paint();return}
  if(!podPhoto&&!rubbing&&!chart&&!journal){
   if(!glow){let plate=[bg,fogArt,oceanArt,moonArt][site];C.drawImage(plate,0,0,W,H)}
   if(deep<.985||!rope){
    if(glow)glow(dt);
-   wind();ternCrossing();boatLayer();spray();
+   if(lineTrip)drawSeaWeather(C,lineTrip.state.weather,t,site);
+   else {wind();ternCrossing()}
+   boatLayer();spray();
    if(play==='sail'&&lesson?.chum)chumCast(lesson.chum,t-lesson.chum.at);
    if((play!=='fight'||!duel.lens||age>.175)&&deep<.73)physical()
   }
-  if(rope&&(deep>.005||play==='fight'&&duel.lens&&age<.32)){
+  if(!lineTrip&&rope&&(deep>.005||play==='fight'&&duel.lens&&age<.32)){
    const visitor=showRival()?schoolVisitor():null;
    if(deep>=.985)underwater(visitor);
    else splitWater(visitor,play==='fight'?1-age/.32:cl(-Math.log(1-deep)/3.46))
   }
  }
- overlay()
+ if(lineTrip)lineTrip.paint()
+ else overlay()
 }
 function frame(now){
  raf=0;
@@ -18445,6 +18770,7 @@ async function init(){
  try{ocean()}catch(e){S.hidden=true;console.warn("Ocean fallback",e)}
  try{makeFish()}catch(e){console.warn("Fish fallback",e)}
  if(Math.max(innerWidth,innerHeight)<1024){S.width=1280;S.height=720;V.width=1440;V.height=810;let g=S.getContext('webgl');if(g)g.viewport(0,0,S.width,S.height)}
+ if(lineTrip)lineTrip.init()
  mounted=true;
  window.__bsLowPower60HzEngine=Object.freeze({installed:true,capHz:60,get active(){return visible()&&moving()},get targetHz(){return visible()?rate():0}});
  invalidate()

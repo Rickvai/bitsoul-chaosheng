@@ -438,7 +438,11 @@ function gripFish(f,r){
  const side=.135+.082*sin(.61*spin)+.29*coil*surge+.065*work;
  const yaw=pi*.5-f.turn*(pi*.5-side+prep*(pi+2*side));
  const dir=cos(yaw);
- const roll=(.193+.142*work)*sin(spin*.63)+steer+.24*flight*sin(phase*pi*2)+
+ // The returning yellowfin banks in the light as pressure comes off the leader.
+ // The same body motion stays visible with all action prompts switched off.
+ const bankOut=f.rushing!=null&&k.release!=null?
+   gripEase(f.time-k.release,-.29,.05)*(1-gripEase(f.time-k.release,.05,.76)):0
+ const roll=(.193+.142*work)*sin(spin*.63)+steer+.24*flight*sin(phase*pi*2)+.36*bankOut+
   .21*coil*surge*sin(phase*ta)+.12*drag-.14*pull-.13*bend+.13*thrust;
  const pitch=dir*(shape[1]*sin(spin*.56)-.074*load-.135*pull+
   shape[2]*surge+.087*f.v/(1+abs(f.v))-.886*flight*cos(phase*pi)+.145*plunge+.052*bend-.063*thrust);
@@ -449,7 +453,7 @@ function gripFish(f,r){
  const column=max(0,(.75-.17*abs(f.angle))*f.r+.8*shape[2]*surge-.74*pull-.44*load);
  const transmission=exp(-column*flankDepth[site]);
  const contrast=(.215+.78*sqrt(transmission)+.128*work)*(1-(swimmer?.08:.34)*gripEase(bank,.37,.95));
- const opacity=cl(mix(contrast,1,flight));
+ const opacity=cl(mix(contrast,1,flight)+.2*bankOut);
  const shapeInfo=flankMeasure(id),fit=shapeInfo.fit;
  const width=(322+182*weight)*(.73+.215*near+.047*load+.05*pull+.077*flight);
  const tip=flankNose(id,width,pitch,spin,yaw,roll,arc);
@@ -462,7 +466,7 @@ function gripFish(f,r){
  const h=width*flankHeight[id]*.001,c=cos(pitch),s=sin(pitch);
  const radius=.56*h*abs(c)+.41*width*fit*abs(s*dir)+4;
  const attack=cl(.404+.45*(1-near)+.74*range+.11*bank+.35*shape[2]*surge-
-   .115*surge-.053*load-.094*pull+.052*sin(t*2.92)+.44*plunge+(swimmer?-.085:.08)*bank+.047*bend+.079*thrust);
+   .115*surge-.053*load-.094*pull+.052*sin(t*2.92)+.44*plunge+(swimmer?-.085:.08)*bank+.047*bend+.079*thrust-.31*bankOut);
  const jump=f.leap*(137+25*weight);
  const center=surface+(attack*2-1)*mix(radius,.55*h+4,flight)-jump;
  const wet=cl(.5+(center-surface)/max(1,2*radius));

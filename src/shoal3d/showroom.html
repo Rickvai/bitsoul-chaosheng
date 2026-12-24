@@ -1,0 +1,44 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>潮生 · 七十二鱼</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+FONTS
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+body{background:#051c29;color:#d7e4de;display:grid;place-items:center;height:100dvh;margin:0;overflow:hidden;font-family:TideKai,"Kaiti SC",serif}
+main{width:min(100vw,177.778dvh);aspect-ratio:16/9;position:relative;overflow:hidden;container-type:inline-size;background:radial-gradient(ellipse at 35% -12%,#598f91,#225866 35%,#0d3442 63%,#041a27)}
+main:before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(109deg,transparent 14%,#bde1d517 26%,transparent 32%,#bde1d512 38%,transparent 54%);mask-image:linear-gradient(black,transparent 76%)}
+main:after{content:'';background:radial-gradient(ellipse,#00131ea6,#03243333 46%,transparent 72%);width:59%;height:10%;position:absolute;pointer-events:none;top:75%;left:20%}
+main.paper{background:#f4eee0;color:#1c373d}
+main.paper:before,main.paper:after,main.paper .live,main:not(.paper) .paperOnly{display:none}
+canvas{display:block;position:absolute;touch-action:none;cursor:grab;z-index:1}canvas:active{cursor:grabbing}
+#water{width:100%;height:82%;left:0;top:6%}
+#ink{width:100%;height:100%;cursor:pointer;inset:0}
+header,nav,footer,aside,button{z-index:2}header,aside,footer,nav{display:flex;align-items:center;position:absolute}
+header{top:6.2%;left:4.75%;gap:1.46cqw}#stamp{display:grid;place-content:center;font:1.62cqw TideInk,serif;background:#a33221;color:#ffedd2;padding:.34cqw .47cqw;outline:1px solid #ffe9c2;outline-offset:-.23cqw;transform:rotate(-4deg)}
+#name{font:3.54cqw TideInk,serif;color:#fff4de}
+#coast{color:#c4ddd6;font-size:1.22cqw;letter-spacing:.16em;margin-top:.12cqw}
+nav{right:4.4%;top:6.5%;gap:1.26cqw}
+footer{bottom:4.85%;left:4.35%;right:4.35%;justify-content:space-between}
+aside{bottom:15.5%;left:4.69%;font-size:1.3cqw;letter-spacing:.1em;color:#c5dbd8}
+button,select{font:1.54cqw TideKai,"Kaiti SC",serif;background:none;border:0;color:inherit;letter-spacing:.04em;padding:.72cqw .79cqw;cursor:pointer;white-space:nowrap}
+button:hover,button[aria-pressed=true]{color:#ffdd9d}
+button:focus-visible,select:focus-visible{outline:1px solid #daac65;outline-offset:.25cqw}
+button.cta{border:1px solid #deb9749c;font:1.78cqw TideInk,serif;padding:.48cqw 1.38cqw;color:#ffe2a2}
+.paper button:hover{color:#a53822}
+.paper button.cta{background:#a53822;color:#fff3d1}
+#pages{display:flex;align-items:center;gap:.3cqw}
+#pages button{font:2.45cqw Georgia,serif;padding:0 1cqw .34cqw}
+#list{appearance:none;-webkit-appearance:none;text-align:center;letter-spacing:.08em;width:8.9cqw;border-bottom:1px solid #e7d4a36e;color:#f4d899;font-family:Georgia,serif;font-size:1.38cqw;padding:.54cqw .06cqw}
+option{color:#12343a;background:#faf3db;font:17px serif}
+#message{position:absolute;left:50%;top:49%;translate:-50% -50%;font-size:2.1cqw;z-index:4}
+#showTitle{font-size:1.5cqw;color:#9b3826}#actions{display:flex;gap:.48cqw}
+@media(orientation:portrait){main{width:min(177.7778vw,100dvh);height:min(100vw,56.25dvh);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(90deg)}}
+</style></head><body><main>
+<canvas id="water" class="live" aria-label="拖动旋转，双击细看"></canvas>
+<canvas id="ink" class="paperOnly" width="2880" height="1620" aria-label="手拓鱼身，轻点画面点睛"></canvas>
+<header class="live"><div id="stamp">潮<br>生</div><div><div id="name"></div><div id="coast"></div></div></header>
+<nav class="live"><button id="turn">自动转身</button><button id="pause">暂停</button><button id="rub" class="cta">留作鱼拓</button></nav>
+<aside class="live">拖动旋转　·　双击细看</aside>
+<footer class="live"><div id="pages"><button id="prev" aria-label="上一尾">‹</button><select id="list" aria-label="选择鱼种"></select><button id="next" aria-label="下一尾">›</button></div>
+<div id="actions"><button data-v="0,0">侧身</button><button data-v=".89,.08">斜前</button><button data-v="1.571,0">正面</button><button data-v="0,1.56">背部</button><button data-v="0,-1.56">腹部</button><button data-v="3.142,0">另一侧</button><button data-v=".31,.04,1.84">特写</button></div><button id="glb">导出 GLB</button></footer>
+<footer class="paperOnly"><button id="return">回到鱼谱</button><button id="showTitle">点睛落印</button><button class="cta" id="save">保存鱼拓</button></footer>
+<div id="message">潮 生</div></main><script>DATA</script><script>CODE</script></body></html>

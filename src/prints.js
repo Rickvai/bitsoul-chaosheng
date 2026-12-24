@@ -269,7 +269,11 @@ function inkPlate(id,pigment){
  }
  g.restore();
  g.lineWidth=.86/scale;g.strokeStyle='#11353fc4';g.stroke(silhouette);
- return [plate,0,0,plate.width,plate.height]
+ const cut=[plate,0,0,plate.width,plate.height]
+ // Remember where the trimmed print sits in the atlas. Keep drawImage's
+ // five positional arguments unchanged for the existing field guide.
+ cut.crop={x:x+left-1,y:y+top-1,w:dx,h:dy}
+ return cut
 }
 // Fine pen work for the four trophy plates. All coordinates are on a
 // 920 by 500 study, aligned to the registered fish centre at (459,249).

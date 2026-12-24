@@ -2,11 +2,34 @@
 
 一条手线，一叶小舟。看鱼试饵、咬钩，等它回身时借力收线。四处海域里有 72 种鱼，第一尾从栖霞湾的竹荚鱼开始。
 
-**[直接玩](https://rickvai.github.io/bitsoul-chaosheng/)** · [BitSoul 入口](https://bitsoul.fun/chaosheng/?from=hub) · [下载单文件离线版](https://github.com/Rickvai/bitsoul-chaosheng/releases/latest/download/BitSoul-Chaosheng.html) · [发行说明与源码包](https://github.com/Rickvai/bitsoul-chaosheng/releases/latest)
+**[玩手线海钓](https://rickvai.github.io/bitsoul-chaosheng/handline.html)** · [原版](https://rickvai.github.io/bitsoul-chaosheng/) · [BitSoul 入口](https://bitsoul.fun/chaosheng/?from=hub) · [下载单文件离线版](https://github.com/Rickvai/bitsoul-chaosheng/releases/latest/download/BitSoul-Chaosheng.html) · [发行说明与源码包](https://github.com/Rickvai/bitsoul-chaosheng/releases/latest)
 
 ![两手收紧钓线，等鱼回身，橙色圆圈提示提线](docs/turn.jpg)
 
-## 第一尾
+## 听海 · 船上手线海钓
+
+初次构建前运行 `npm ci`，再执行 `npm run build:handline`，用浏览器打开 `dist/handline.html`。海钓和原版有独立存档。下方「原版第一尾」及节奏判定说明适用于原版。
+
+鱼出水后可以留拓、点睛、保存。打开鱼谱，点已经收录的鱼，再点「转动看鱼」并拖动。未收录的鱼仍然隐藏。支持 WebGL 2 的浏览器按需构建一条带骨骼的鱼。无法建立图形上下文时，游戏会用原有画稿继续游玩。
+
+[七十二鱼立体图鉴](https://rickvai.github.io/bitsoul-chaosheng/shoal.html) 会直接展示全部鱼种，想保留惊喜可以先玩游戏。用左下角的编号切换鱼种，点「导出 GLB」下载带四秒循环动作的模型。图鉴的重量是示例值，鱼体采用统一展示比例。造型、动作、压墨均为程序模拟。
+
+1. 轻点「放线」自动下饵。自己选深度时，按住放线，看到合适的米数就松手。等鱼时还可以按住再放深。
+2. 线轻颤时先等，鱼可能只试一下饵就游走。入水处亮起金色水圈、手线绷直时，按住收线。
+3. 鱼发力往外冲就松手，力道缓下来再收。横向拖动可以带鱼，上划提线，下拉长收。持续硬拉可能断线或拉脱鱼钩，松手太久也会脱钩。
+4. 鱼第一次在船边现身。网沿亮起时点一下，错过第一趟还有一次机会。抄上船才记录鱼名、饵深、天气和体重。
+5. 在「海域」中左右切换四个海域，选择涨落潮。点左上角的鱼饵可切换随船、虾饵、鱼块、拟饵。随船使用基础权重，指定鱼饵只提高对应鱼种的相对机会。新选择在点击「前往这里」后生效。
+6. 「鱼谱」按海域和涨落潮分页。波纹代表未钓到的鱼，点已解锁的鱼查看纪录。水层表示常见位置，实际钓获深度可与常见位置不同。
+
+每个海域有 18 种鱼，每潮 9 种。阵雨时鱼群偏浅，起风时偏深。每结算三次更换天气，每六次换潮。鱼咬住时按实际饵深抽取一次，体重单独抽取。所有分布及受力数值均为游戏参数。
+
+键盘用空格放线、收放和收鱼，方向键控线。Esc 暂停，H 切换提示，M 切换声音。G 开海域，B 开鱼谱，左右键换海域，T 换潮，F 换饵，Enter 确认。鱼谱内用数字 1 到 9 查看收录详情。
+
+进度写入当前浏览器的 `chaosheng.surface.v1`，不会写入原版和早期黄鳍样板的存档。浏览器清除站点数据、更换设备或移动本地文件可能影响存档可见性。
+
+从干净源码执行 `npm run check` 构建两个版本并跑自动测试。执行 `node tools/build.mjs --handline --bitsoul` 构建带返回大厅入口的文件。上述命令均为本地操作。
+
+## 原版第一尾
 
 点「轻松出海」。白圈显示「等」时看鱼，圈合上变橙再点。绿色的「中」表示这次动作成功。想多拿 90 分，就在鱼进网心时收网。
 
@@ -56,11 +79,12 @@
 
 ## 从源码运行
 
-需要 Node.js 20 或更高版本和 npm，无需安装第三方包。
+需要 Node.js 20 或更高版本和 npm。构建三维版本时使用 Three.js 和 esbuild，下载完成的 HTML 可离线打开。
 
 ```sh
 git clone https://github.com/Rickvai/bitsoul-chaosheng.git
 cd bitsoul-chaosheng
+npm ci
 npm run check
 ```
 
@@ -70,7 +94,9 @@ npm run check
 | --- | --- |
 | `npm run build` | 输出独立版 `dist/index.html` |
 | `npm run check` | 重新构建并运行自动测试 |
-| `npm run pages` | 同步独立版到 GitHub Pages 的 `docs/index.html` |
+| `npm run build:handline` | 输出海钓版 `dist/handline.html` |
+| `npm run build:shoal` | 输出三维展示和模型导出页 `dist/shoal.html` |
+| `npm run pages` | 同步原版、海钓和立体图鉴到 GitHub Pages 的 `docs/` |
 | `npm run build:bitsoul` | 输出带 BitSoul 大厅返回入口的 `dist/bitsoul.html` |
 
 ## 代码导览

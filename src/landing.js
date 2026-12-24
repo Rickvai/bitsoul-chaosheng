@@ -1,4 +1,73 @@
+// The lift hands over its last pose at age zero. Time since the lift
+// drives the entire stroke so pausing cannot throw net and body out of sync.
+function catchStroke(seconds,kg,id,large){
+ const style=catalog[id][2],load=cl(sqrt(kg)*.22);
+ const flat=id===8||id===70,slender=style===7||id===9;
+ const power=flat?.57:style===5?.78:slender?1.08:1;
+ const period=.87+.39*load+.037*(id%5)+(flat?.16:0);
+ const q=seconds/period;
+ // Contract behind the gills, reverse into the tail, then relax.
+ // The first effort is a doublet. Later flicks are short and spaced out.
+ const interval=3.4+(id%7)*.116;
+ const loop=Math.floor(q/interval),u=q-loop*interval;
+ const gain=loop===0?1:.45+.09*sin(loop*2.14+id);
+ const lobe=(s,start,peak,end)=>gripEase(s,start,peak)*(1-gripEase(s,peak,end));
+ const flex=s=>gain*(lobe(s,.03,.176,.287)-.86*lobe(s,.191,.342,.49)
+    +.38*lobe(s,.37,.49,.68)-.53*lobe(s,.745,.88,.982)
+    +.35*lobe(s,.89,1.03,1.21)+.24*lobe(s,2.03,2.14,2.28)-.14*lobe(s,2.16,2.29,2.42));
+ const bend=power*flex(u),tail=power*flex(u-(slender?.099:.063));
+ const spring=power*flex(u-.127);
+ const drive=cl(.82*abs(bend)+.53*abs(tail));
+ const elapsed=gripEase(q,0,.23);
+ // Carry completed phase across the quiet end of each cycle.
+ const strokes=loop*1.75+gripEase(u,.035,.58)+.51*gripEase(u,.75,1.23)+.24*gripEase(u,2.02,2.43);
+ const phase=.97*q+(3.8*period-.97)*.16*(1-exp(-q/.16))+5.28*strokes;
+ const breath=.5+.5*sin(5.8*q+id*1.73-.36*drive);
+ const splash=large?cl((u-.31)/.84):0;
+ return {bend,tail,spring,drive,phase,breath,elapsed,load,splash,gain}
+}
 // Share geometry between the moving scoop, portrait, and live release.
+// Wake left at the actual load point. A lifted bag drains downwards;
+// a large, partly immersed fish sends a second crest back from its tail.
+function landingRecoil(frame){
+ const {large,fishX,span,fit,surface,netX,strength,shine,foam,clock}=frame
+ if(clock<0||clock>1.58)return
+ const stern=large?fishX-span*fit*.34:netX
+ C.save()
+ C.lineCap='round'
+ for(let j=0;j<2;j++){
+  const u=(clock-(j?.32:.03))/(.88+.31*strength)
+  if(u<=0||u>=1)continue
+  const v=sqrt(u),rx=(large?59:91)+v*(141+81*strength)
+  const ry=rx*(large?.136:.107)
+  const x=stern-(large?41:0)*v+(j?23:0), y=surface+(large?24:5)+u*16
+  const force=sin(pi*v)*(1-u)*(j?.60:1)
+  for(const dir of [-1,1]){
+   const a=dir===1?.09:pi+.08
+   C.beginPath()
+   C.ellipse(x,y,rx,ry,-.025,a,a+(large?1.51:2.53))
+   C.globalAlpha=force*.6
+   C.lineWidth=4.8-2*u;C.strokeStyle=foam;C.stroke()
+   C.globalAlpha=force*.97
+   C.lineWidth=1.65;C.strokeStyle=shine;C.stroke()
+  }
+  if(large&&j===0){
+   // The first tail beat throws a few coherent jets, each following
+   // its own flight time. They disappear on contact with the surface.
+   for(let i=0;i<5;i++){
+    const q=(clock-.115-i*.013)/(.38+.045*i)
+    if(q<=0||q>=1)continue
+    const dx=55+22*i, rise=(i%2?54:88)+16*strength-i*5
+    const drop=(p)=>[stern-dx*p-i*7,y-4*rise*p*(1-p)+p*7]
+    const [xx,yy]=drop(q),[bx,by]=drop(max(0,q-.058))
+    C.beginPath();C.moveTo(bx,by);C.lineTo(xx,yy)
+    C.lineWidth=3.9-.27*i;C.globalAlpha=.88*sin(pi*q)
+    C.strokeStyle=shine;C.stroke()
+   }
+  }
+ }
+ C.restore()
+}
 function landingFrame(u){
   // Only the bamboo and its ties are rigid. Form the bag from the load
   // each frame so a submerged empty dipper and a catch don't hang alike.
@@ -18,8 +87,8 @@ function landingFrame(u){
   const ease=(a,b)=>gripEase(u,a,b);
   const large=mass>=5 || selected===6 || selected===10;
   const night=site===3;
-  const shine=['#ffedba','#e1f7ee','#ffd29a','#c6e6f1'][site];
-  const foam=['#aee4d8','#a5e4e9','#ec9c86','#87b8d8'][site];
+  const shine=['#ffedba','#e1f7ee',lineTrip?'#fffce0':'#ffd29a','#c6e6f1'][site];
+  const foam=['#aee4d8','#a5e4e9',lineTrip?'#b6f2ee':'#ec9c86','#87b8d8'][site];
   const dip=ease(.015,.49),leave=ease(.37,1.07),run=large?ease(.17,.92):ease(.31,.90);
   const strength=cl(sqrt(mass)*.34),floatY=-17*elevation(boat.x,boat.z+2.5,t);
   // A short pulse at the end of the haul travels from the throat of the
@@ -51,11 +120,32 @@ function landingFrame(u){
   const liftOff=ease(.205,.46),bearing=1-liftOff;
   // A knife-thin saury and a curled eel need the rail below the eye.
   const seat=min(53-.205*h+7*strength,18+.152*h)-(selected===23?20:selected===9?16:0);
-  const fishX=720+(large?233*run+surge:244*run-54*dip*bearing-14*flex)+4*sin(t*1.11);
+  // Leave visible water between a long bill and the sail on the horizon.
+  const berth=large&&lineTrip&&site===2?655:720;
+  const fishX=berth+(large?233*run+surge:244*run-54*dip*bearing-14*flex)+4*sin(t*1.11);
   const fishY=large?base-8+23*dip+145*leave+.66*surge:
     mix(netY+seat+.69*sag,surface-.136*h+leave*111,liftOff);
   const tilt=(large?-.054-.0033*surge:angle-.04-.156*liftOff-.054*flex)+run*.28+.012*sin(t*2.4);
-  return {rig,large,night,shine,foam,dip,leave,run,base,surface,netX,netY,angle,netAlpha,fit,span,h,fishX,fishY,tilt,strength,bearing,sag,flex,clock,surge}
+  const frame={rig,large,night,shine,foam,dip,leave,run,base,surface,netX,netY,angle,netAlpha,fit,span,h,fishX,fishY,tilt,strength,bearing,sag,flex,clock,surge};
+  if(lineTrip&&play==='won'){
+   const stroke=frame.stroke=catchStroke(age,mass,selected,large);
+   const {bend,tail,spring,load}=stroke;
+   const light=cl(h/92,.45,1);
+   frame.fishX+=(large?15:7)*(tail-.67*bend);
+   frame.fishY-=light*((large?17:19)*max(0,bend)-5*spring+3.7*abs(tail));
+   const recoil=(6+12*load)*response(0,18,4.9)
+   frame.fishY+=recoil*(large?.82:1)
+   frame.tilt+=(large?.052:.083)*(.77*tail-.52*spring+.42*bend);
+   if(!large){
+    // The bag takes the impact while the rim and handle stay joined.
+    frame.netY+=4*spring+recoil*.66;
+    frame.angle+=.022*spring;
+    frame.press=(6+6*load)*abs(spring)-4*abs(bend)+recoil*.34;
+    frame.sway=11*(spring-.56*tail);
+    frame.flex+=.30*spring;
+   }
+  }
+  return frame
 }
 function netPocket(frame,wet){
   const {strength,bearing,h,angle}=frame;
@@ -164,6 +254,10 @@ function bambooFrame(frame,front=false,wet=0){
     C.save();C.translate(0,-1.65);path(rig.front,null,shine,1.45);C.restore();
     path(rig.knot,null,'#423225',4.5);
     path(rig.knot,null,'#d5bb8a',2.2);
+    if(lineTrip&&play==='net'&&landingPass.stage==='sweep'&&landingPass.band){
+     C.globalAlpha=1;
+     path(rig.front,null,'#ffedac',4.7)
+    }
     C.restore();
     netWater(frame,pocket,wet);
   }
@@ -291,7 +385,7 @@ function sideRail(frame){
  // stem and let the shaft rise with the hull, not with the fish's roll.
  const alpha=C.globalAlpha;
  const bob=.68*(base-410)+2.5*sin(1.5*t+.53),wash=3*sin(t*3.16+.6);
- const dusk=site===2;
+ const dusk=site===2&&!lineTrip;
  const cool=night?'#6994a7':dusk?'#b4674e':'#986338';
  const ink=night?'#0a1b26':'#231f1a',rim=night?'#a4b5bc':dusk?'#f0a161':'#e2b675';
  const rail=night?'#2f485d':dusk?'#643335':'#574334';
@@ -486,7 +580,12 @@ function advanceLanding(dt){
   // The tail can start to starboard of the hoop. During the turn-in this
   // is incoming travel, not a missed pass. Only arm on the outward leg.
   const passed=u>.50&&n.delta>128;
-  if(((u>=1||passed)&&!n.grab)||a>=n.duration+.68)pickUp(n,true);
+  if(((u>=1||passed)&&!n.grab)||a>=n.duration+.68){
+   // A slow or short-billed fish can still overlap the hoop at timeout.
+   // Surface trips require an actual input, even on that last frame.
+   if(lineTrip)n.band=0;
+   pickUp(n,!lineTrip)
+  }
  }else if(n.stage==='miss'||n.stage==='dive'){
   const u=cl(a/.67),wake=sin(pi*u),sink=glide(u,.02,.78);
   f.x=n.before.x+46*wake-127*sink;
@@ -496,7 +595,11 @@ function advanceLanding(dt){
   f.spin=n.spin+=dt*10;
   n.y=targetY-39*wake;n.wet=1-.61*wake;
   if(u===1){
-   if(n.stage==='dive'){snap(duel.missedPulls?'差一次，鱼从网边溜了':'两次错过，鱼挣脱了');return}
+   if(n.stage==='dive'){
+    if(lineTrip)lineTrip.lost('鱼从船边溜走了')
+    else snap(duel.missedPulls?'差一次，鱼从网边溜了':'两次错过，鱼挣脱了')
+    return
+   }
    n.attempt=1;n.stage='sweep';n.timer=0;n.duration+=.44;
    n.lead*=-.42;n.aim=720;n.from={...f}
   }
@@ -550,6 +653,40 @@ function guideBinding(n,frame,entry){
  }
  C.restore()
 }
+// The moving leader and the boil give the net its timing cue. Keep the fish
+// below the surface until the player has committed to a successful lift.
+function landingBoil(n,alpha){
+ const ready=n.stage==='sweep'&&n.band>0
+ const width=ready?94:75
+ const x=mix(fx,n.fish.x,.33),y=fy+2
+ C.save()
+ C.globalAlpha*=alpha
+ C.translate(x,y)
+ C.rotate(.025*sin(t*4.9))
+ C.lineCap='round'
+ const gain=C.globalAlpha
+ for(let i=0;i<3;i++){
+  const u=(t*1.15+i/3)%1,w=width*(.46+u),h=w*.18
+  C.globalAlpha=gain*sin(pi*u)*.85
+  C.beginPath()
+  C.moveTo(-w,-h*.16)
+  C.bezierCurveTo(-w*.78,h*1.25,w*.45,h*1.1,w,h*.16)
+  C.moveTo(w*.89,-h*.46)
+  C.quadraticCurveTo(w*.34,-h*1.39,-w*.47,-h*.79)
+  C.strokeStyle='#003c508a';C.lineWidth=4;C.stroke()
+  C.strokeStyle=ready?'#fff2ab':'#d3fbf4';C.lineWidth=2;C.stroke()
+ }
+ C.globalAlpha=gain
+ const kick=sin(8*t)*6
+ C.beginPath()
+ C.moveTo(-68,2)
+ C.bezierCurveTo(-32,-3,-22,-21+kick,0,-5)
+ C.quadraticCurveTo(19,2,48,-3)
+ C.bezierCurveTo(18,9,-16,13,-68,2)
+ C.fillStyle=grad(0,-14,0,11,'#fff9d7','#97e5df','#00476022')
+ C.fill()
+ C.restore()
+}
 function paintLanding(){
  if(duel?.tandem)return pairScoop()
  const n=landingPass,f=n.fish,big=n.large,frame=landingFrame(0);
@@ -568,8 +705,16 @@ function paintLanding(){
   frame.sway=pull*(.56*(f.x-n.x)-12*sin(12*u));
   frame.angle+=pull*(.023+.034*frame.strength-.026*cos(11*u))
  }
- if(!big)bambooFrame(frame,false,n.wet);
- drawNetFish(selected,f.x,f.y,f.width,f.angle,f.spin,f.wet,f.yaw);
+ if(lineTrip&&big)lineTrip.scoop(frame,n,false)
+ else if(!big)bambooFrame(frame,false,n.wet);
+ const reveal=lineTrip?(lift?gripEase(n.timer,.06,.29):0):1;
+ if(reveal<1)landingBoil(n,1-reveal)
+ if(reveal>0){
+  C.save();C.globalAlpha*=reveal;
+  drawNetFish(selected,f.x,f.y,f.width,f.angle,f.spin,f.wet,f.yaw);
+  C.restore()
+ }
+ if(lineTrip&&big)lineTrip.scoop(frame,n,true)
  if(!big)bambooFrame(frame,true,n.wet);
  else {
   C.save();C.globalAlpha=entering;sideRail(frame);C.restore()
@@ -623,6 +768,7 @@ function paintLanding(){
   hand(arm.x,arm.y,1,arm.s,arm.a,arm.o,end,true)
  }
  if(frontLeft)frontLeft();
+ if(lineTrip)return
  if(!lift)guideBinding(n,frame,present);
  rect(0,565,W,245,grad(0,565,0,H,'#071f2700','#031c29b8','#031922ed'));
  const rhythmCue=pullSignal()
